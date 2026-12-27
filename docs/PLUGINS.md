@@ -156,3 +156,35 @@ The update package contains plugin code, not personal provisioning credentials. 
 This is a local maintenance version, not an upstream release. The updater compares the three numeric version components: an upstream 2.6.2 is numerically equal to this repair and will not appear newer. Review that release manually; a later numeric version can update normally but may again remove the custom bridge. Revalidate and reapply the bridge after upstream upgrades. Do not apply this version bump blindly to newer plugins.
 
 Validation covers source hashes, idempotency, recovery from the unversioned repair, refusal of a modified main file, and search/import callback behavior. Physical-reader installation and live provider search for this build remain unverified. The local live authenticated update check returned 401 with saved test credentials; it is not recorded as a successful end-to-end update.
+
+
+## Install Storefront on the reader
+
+[Storefront](https://github.com/ultimatejimmy/storefront.koplugin) is a community plugin that browses and installs other plugins, patches, fonts and screensavers. Follow its [installation guide](https://github.com/ultimatejimmy/storefront.koplugin/wiki/1.-Installation):
+
+1. In the ereader browser, download the plugin from [Storefront releases](https://github.com/ultimatejimmy/storefront.koplugin/releases/latest).
+2. Fully exit KOReader. Extract the archive with the device's file manager.
+3. Put `storefront.koplugin` directly inside KOReader's `plugins` directory. On Android this is normally `/sdcard/koreader/plugins/`; `main.lua` must be directly inside the plugin folder.
+4. Restart KOReader and open **Tools → Storefront**. Use its Plugins, Installed and Updates views to browse and manage community plugins.
+
+The initial Storefront installation is manual. Catalog inclusion and matching of an existing local installation are separate from merely having a GitHub repository. Select the intended owner/repository, especially for forks. Private service plugins are not public catalog entries.
+
+Keep the customized BookOrbit plugin on its server-managed update path. A stock upstream package can overwrite the Kindle Fetch bridge. PageScribe also retains the `fingerink.koplugin` runtime identity; do not install a second handwriting copy when migrating from FingerInk.
+
+## Current plugin release notes
+
+These guides describe published versions, source-only changes, setup and update limitations. A documentation update does not create a new plugin release.
+
+| Project | Current notes |
+| --- | --- |
+| kindlefetch.koplugin | [Release notes](https://github.com/seshakiran/kindlefetch.koplugin/blob/main/RELEASE_NOTES.md) |
+| pagenotes.koplugin | [Release notes](https://github.com/seshakiran/pagenotes.koplugin/blob/codex/viwoods-readme/RELEASE_NOTES.md) |
+| dogearbooks.koplugin | [Release notes](https://github.com/seshakiran/dogearbooks.koplugin/blob/main/RELEASE_NOTES.md) |
+| bookends.koplugin | [Release notes](https://github.com/seshakiran/bookends.koplugin/blob/codex/viwoods-install-notes/RELEASE_NOTES.md) |
+| fingerink.koplugin | [Release notes](https://github.com/seshakiran/fingerink.koplugin/blob/main/RELEASE_NOTES.md) |
+| focusreader.koplugin | [Release notes](https://github.com/seshakiran/focusreader.koplugin/blob/codex/timed-focus/RELEASE_NOTES.md) |
+| pagescribe.koplugin | [Release notes](https://github.com/seshakiran/pagescribe.koplugin/blob/main/RELEASE_NOTES.md) |
+| dictionary-audio.koplugin | [Release notes](https://github.com/seshakiran/dictionary-audio.koplugin/blob/main/RELEASE_NOTES.md) |
+| koreader-substack-library | [Release notes](https://github.com/seshakiran/koreader-substack-library/blob/main/RELEASE_NOTES.md) |
+| fleuron.koplugin | [Release notes](https://github.com/seshakiran/fleuron.koplugin/blob/codex/viwoods-install-notes/RELEASE_NOTES.md) |
+| bookorbit-reading-stack | [Release notes](https://github.com/seshakiran/bookorbit-reading-stack/blob/main/RELEASE_NOTES.md) |

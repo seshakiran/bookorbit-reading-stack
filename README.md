@@ -1,3 +1,5 @@
+[Current release notes and update guidance](RELEASE_NOTES.md)
+
 <div align="center">
 
 # 📚 BookOrbit Reading Stack
