@@ -66,3 +66,37 @@ with tempfile.TemporaryDirectory(prefix='bookorbit-reader-v2-') as tmp:
     else:
         raise AssertionError('Modified 2.0 source was not rejected')
 print('PASS: plugin 2.0.0 patch applies, is idempotent, and refuses modified source')
+
+# Server 3.13.0: restore the bridge and advertise a distinct local update version.
+from apply_reader_search import V261_BASE_SHA256, V261_PATCHED_SHA256, V261_MAIN_SHA256, V261_MAIN_PATCHED_SHA256
+V261_ROOT = 'https://raw.githubusercontent.com/bookorbit/bookorbit/c79c0a58346e229905ce894886e9cfe1333302fc/koreader-plugin/bookorbit.koplugin/'
+v261 = {}
+for name, expected in [('main.lua', V261_MAIN_SHA256), ('bookorbit_catalog.lua', V261_BASE_SHA256)]:
+    with urlopen(V261_ROOT + name, timeout=30) as response:
+        v261[name] = response.read()
+    assert hashlib.sha256(v261[name]).hexdigest() == expected
+with tempfile.TemporaryDirectory(prefix='bookorbit-reader-v261-') as tmp:
+    plugin = Path(tmp)
+    for name, data in v261.items(): (plugin / name).write_bytes(data)
+    main = plugin / 'main.lua'
+    main.write_bytes(v261['main.lua'] + b'\n-- local edit\n')
+    try:
+        apply(plugin)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError('Modified main.lua was accepted')
+    assert (plugin / 'bookorbit_catalog.lua').read_bytes() == v261['bookorbit_catalog.lua']
+    main.write_bytes(v261['main.lua'])
+    apply(plugin)
+    for name, expected in [('main.lua', V261_MAIN_PATCHED_SHA256), ('bookorbit_catalog.lua', V261_PATCHED_SHA256)]:
+        assert hashlib.sha256((plugin / name).read_bytes()).hexdigest() == expected
+    applied = {p.name: p.read_bytes() for p in plugin.iterdir()}
+    apply(plugin)
+    assert applied == {p.name: p.read_bytes() for p in plugin.iterdir()}
+    subprocess.run([args.lua, str(ROOT / 'scripts/test_reader_search_v2.lua'), str(plugin / 'bookorbit_catalog.lua')], check=True)
+    # Recover the already-restored catalog whose version was not bumped yet.
+    main.write_bytes(v261['main.lua'])
+    apply(plugin)
+    assert hashlib.sha256(main.read_bytes()).hexdigest() == V261_MAIN_PATCHED_SHA256
+print('PASS: 2.6.1 search restoration, version bump, idempotency, partial upgrade and modified-main refusal')

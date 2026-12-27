@@ -49,6 +49,7 @@ The optional reader patch adds **Search Z-Library** beside **Search library** an
 | Reader plugin | Reviewed source | Search UI |
 |---|---|---|
 | **2.0.0** | BookOrbit **v3.5.0**, revision `c59dd0118fd0d5d0ecbd716d1d7fde2c97f8e2ea` | Native search panel; type a query to reveal Search library and Search Z-Library |
+| **2.6.1 → 2.6.2-local-kindlefetch** | BookOrbit **v3.13.0**, revision `c79c0a58346e229905ce894886e9cfe1333302fc` | Restores search and advertises a local update to existing 2.6.1 readers |
 | **1.5.5** | Revision pinned in `native/versions.json` | Original search dialog; the previous search-only patch can also be upgraded |
 
 1. Install/update [Kindle Fetch](https://github.com/seshakiran/kindlefetch.koplugin#install).
@@ -126,3 +127,32 @@ Change fonts before adding handwriting: reflow can change where strokes appear.
 Choose one main UI replacement. SimpleUI and ZenOS automatically disable conflicting UI plugins. [ZenOS](https://github.com/xZenLabs/zen-os) is an Android-capable alternative with broader menu and reader changes; [Burrow](https://github.com/richbeatty/burrow.koplugin) is a library/OPDS-focused public beta requiring KOReader 2026.07.1+ and CoverBrowser disabled. These are KOReader plugins, not replacements for the Viwoods firmware.
 
 The BookOrbit import patch does not depend on SimpleUI. Preserve reader settings and the old plugins before changing either. A stock BookOrbit plugin update can replace the custom search catalog; use the guarded helper only with a supported plugin version. Updating the reader plugin does not update the BookOrbit server or its custom audiobook patches.
+
+
+## Restore search after BookOrbit 3.13.0
+
+The optional Kindle Fetch bridge is a local addition to the reader plugin. Replacing it with an upstream plugin can remove **Search Z-Library** even though Kindle Fetch itself remains installed. This repair retains the 3.13.0 server and restores the bridge in its bundled 2.6.1 reader source.
+
+On the server, back up the plugin directory, then run:
+
+```sh
+python3 scripts/apply_reader_search.py /path/to/bookorbit-source
+```
+
+You can also pass the `bookorbit.koplugin` directory directly. For this release, the helper validates both `main.lua` and the catalog against reviewed hashes before changing them. It restores the search/import callback and sets the local version to **2.6.2-local-kindlefetch**. Reapplying is safe, including when the catalog was already repaired but still advertised 2.6.1. Unknown modifications are refused.
+
+Apply this to the directory the server actually packages, including any configured `KOREADER_PLUGIN_SOURCE_PATH`. A native server reads the plugin files and version on demand; no server restart is required. Container deployments must include the patched source in their deployed image or mounted plugin directory.
+
+On the ereader:
+
+1. Connect Wi-Fi and Tailscale when using your private remote connection.
+2. Open **BookOrbit → Settings → About & updates → Check for update**.
+3. Confirm **2.6.2-local-kindlefetch**, then tap **Update now**.
+4. Keep KOReader open until installation finishes, then tap **Restart now**.
+5. Open **BookOrbit → Search**, enter a query, and choose **Search Z-Library**. Kindle Fetch 0.10.0 or later must be enabled.
+
+The update package contains plugin code, not personal provisioning credentials. Use the existing updater to retain the reader's settings. Devices too old for safe self-update still require a manual upgrade; do not bypass the server's compatibility gate.
+
+This is a local maintenance version, not an upstream release. The updater compares the three numeric version components: an upstream 2.6.2 is numerically equal to this repair and will not appear newer. Review that release manually; a later numeric version can update normally but may again remove the custom bridge. Revalidate and reapply the bridge after upstream upgrades. Do not apply this version bump blindly to newer plugins.
+
+Validation covers source hashes, idempotency, recovery from the unversioned repair, refusal of a modified main file, and search/import callback behavior. Physical-reader installation and live provider search for this build remain unverified. The local live authenticated update check returned 401 with saved test credentials; it is not recorded as a successful end-to-end update.
