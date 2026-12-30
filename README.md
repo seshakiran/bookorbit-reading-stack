@@ -1,4 +1,10 @@
-[Current release notes and update guidance](RELEASE_NOTES.md)
+<!-- plugin-news -->
+## What’s new in BookOrbit 3.13.0
+
+The optional Kindle Fetch bridge restores search and import in the bundled reader plugin. The patched reader reports 2.6.2-local-kindlefetch so the updater can detect it.
+
+[Changelog](CHANGELOG.md) · [Release details](RELEASE_NOTES.md) · [Setup and update notes](RELEASE_NOTES.md)
+<!-- /plugin-news -->
 
 <div align="center">
 
