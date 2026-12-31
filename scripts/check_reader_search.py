@@ -106,3 +106,13 @@ for version, revision, main_in, main_out, catalog_in, catalog_out in [
         apply(plugin)
         assert hashlib.sha256(main.read_bytes()).hexdigest() == main_out
     print(f'PASS: {version} search restoration, version bump, idempotency, partial upgrade and modified-main refusal')
+
+# Exercise the full reader patch, including its local-only edition lookup.
+with tempfile.TemporaryDirectory(prefix='bookorbit-home-') as tmp:
+    folder = Path(tmp)/'koreader-plugin/bookorbit.koplugin'
+    folder.mkdir(parents=True)
+    for name in ('main.lua','bookorbit_catalog.lua','bookorbit_catalog_detail.lua','bookorbit_board_data.lua'):
+        with urlopen('https://raw.githubusercontent.com/bookorbit/bookorbit/d4463fbcbf0117da7fc669faf0642a3b81da0cde/koreader-plugin/bookorbit.koplugin/'+name, timeout=30) as response:
+            (folder/name).write_bytes(response.read())
+    subprocess.run(['git','apply','--include=koreader-plugin/bookorbit.koplugin/*',str(ROOT/'patches/bookorbit-audiobook-studio.patch')],cwd=tmp,check=True)
+    subprocess.run([args.lua,str(ROOT/'scripts/test_continuity.lua'),str(folder)],check=True)

@@ -1,3 +1,15 @@
+# BookOrbit reader 2.7.1-kindlefetch
+
+The shorter version label fits the server’s 20-character sync limit. Home combines local reading days with account history, including days waiting for upload. A gap still breaks a streak.
+
+Use **BookOrbit → Settings → About & updates → Check for update**, install and restart. On a connected reader, use **This book → Sync now** and check Home. Keep Reading Statistics enabled. Auto-sync can retry queued activity after reconnection.
+
+For paired editions, Home resumes the most recently opened verified local copy. Book details prefer the specific edition and can fall back to its linked copy. The two files keep separate positions, highlights and bookmarks. To review older annotations, open that file in History. Never copy a sidecar over the other edition.
+
+The optional reader-local settings/bookorbit_editions.json contains an array of pairs. Each pair is an array of objects with numeric id, exact catalog title, absolute device path and hashes (an array of KOReader fingerprints for confirmed versions of that edition). Keep this file and all sidecars outside Git. Back them up before changing a pairing. Remove a pair with KOReader closed to unlink it.
+
+---
+
 # BookOrbit 3.14.0 and KOReader 2.7.0
 
 BookOrbit 3.14.0 brings a new KOReader home screen. The native Mac build keeps Audiobook Studio, the catalog query fix and the optional Kindle Fetch search and import action. Its reader reports **2.7.0-local-kindlefetch**.

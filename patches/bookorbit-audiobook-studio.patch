@@ -236,141 +236,6 @@ index 8b3874d..9436b10 100644
          <!--
            Only the two lazy tabs are cached. Both fetch on mount, so without this every return
            replays blank -> skeleton -> content in under 120ms, which reads as a flash rather than
-diff --git a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
-index 6feb25e..ae43696 100644
---- a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
-+++ b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
-@@ -1256,19 +1256,53 @@ end
- -- The search panel: the field, then recent searches, over the page.
- function BookOrbitCatalog:promptSearch(params, scope_title, initial)
-     local TextEntry = require("bookorbit_text_entry")
-+    local shared = require("pluginshare")
-+    local MenuUI = require("bookorbit_menu_ui")
-     local recents = self.settings.catalog_recent_searches or {}
-     local scoped = scope_title and scope_title ~= ""
-+    local function searchBelow()
-+        local native = TextEntry.searchBelow(recents)
-+        return function(page, w, max_h, has_text)
-+            if not has_text then return native(page, w, max_h, has_text) end
-+            local iw = MenuUI.rowsIn(w)
-+            local rows = {
-+                MenuUI.row(iw, { icon = "search", label = _("Search library"), sub = _("Or press Enter on the keyboard"), chevron = true, bold = true, action = { kind = "submit" } }),
-+            }
-+            if type(shared.kindlefetch_search) == "function" and shared.kindlefetch_import_api == 1 then
-+                rows[#rows + 1] = MenuUI.row(iw, { icon = "download", label = _("Search Z-Library"), sub = _("Import into BookOrbit, then open"), chevron = true, action = { kind = "kindlefetch-import" } })
-+            end
-+            return { MenuUI.group(w, rows) }
-+        end
-+    end
-     TextEntry.open{
-         title = scoped and T(_("Search in %1"), scope_title) or _("Search BookOrbit"),
-         value = initial or "",
-         hint = _("Title, author, series or ISBN"),
-         icon = "search",
--        below = TextEntry.searchBelow(recents),
-+        below = searchBelow(),
-         on_submit = function(q)
-             self:runSearch(params, q, scope_title)
-         end,
-         on_action = function(page, action)
--            if action.kind == "recent" then
-+            if action.kind == "kindlefetch-import" then
-+                local q = util.trim(page:entryText() or "")
-+                if q == "" then return end
-+                local search = shared.kindlefetch_search
-+                if type(search) ~= "function" or shared.kindlefetch_import_api ~= 1 then
-+                    UIManager:show(InfoMessage:new{ text = _("Enable Kindle Fetch 0.10.0 or later and restart KOReader to search Z-Library.") })
-+                    return
-+                end
-+                page:close()
-+                UIManager:tickAfterNext(function()
-+                    local ok, opened = pcall(search, q, {
-+                        kind = "bookorbit", server_url = self.client.server_url,
-+                        on_imported = function(job) self:acceptKindleFetchImport(job) end,
-+                    })
-+                    if not ok or not opened then
-+                        UIManager:show(InfoMessage:new{ text = _("Could not open Z-Library search. Open Kindle Fetch from KOReader's menu and try again.") })
-+                    end
-+                end)
-+            elseif action.kind == "recent" then
-                 local q = recents[action.index]
-                 if not q then return end
-                 page:close()
-@@ -1276,13 +1310,60 @@ function BookOrbitCatalog:promptSearch(params, scope_title, initial)
-             elseif action.kind == "clear-recents" then
-                 recents = {}
-                 self:persistSetting("catalog_recent_searches", recents)
--                page.opts.below = TextEntry.searchBelow(recents)
-+                page.opts.below = searchBelow()
-                 page:refresh()
-             end
-         end,
-     }
- end
- 
-+-- A BookOrbit search imports before opening. Reuse and link the bytes already fetched.
-+function BookOrbitCatalog:acceptKindleFetchImport(job)
-+    if type(job) ~= "table" or not tonumber(job.book_id) then return end
-+    self:runConnected(function()
-+        local detail, err = self:fetch(_("Opening imported BookOrbit book..."), function()
-+            return self.client:catalogBook(job.book_id)
-+        end)
-+        if not detail then
-+            self:showRetry(err, function() self:acceptKindleFetchImport(job) end)
-+            return
-+        end
-+        self:cacheBookDetail(detail)
-+        if not job.path or lfs.attributes(job.path, "mode") ~= "file" then
-+            if not self.catalog_closed then self:showBookDetail(detail) end
-+            return
-+        end
-+        local files = {}
-+        for _, file in ipairs(self:supportedFiles(detail)) do
-+            if string.lower(file.format or "") == string.lower(job.file_type or "") then
-+                files[#files + 1] = file
-+            end
-+        end
-+        if #files ~= 1 then
-+            UIManager:show(InfoMessage:new{
-+                text = _("Imported into BookOrbit, but the uploaded file could not be identified. The local copy is retained."),
-+            })
-+            return
-+        end
-+        local ok, digest = pcall(util.partialMD5, job.path)
-+        if not ok or not digest then
-+            UIManager:show(InfoMessage:new{ text = _("Imported into BookOrbit, but the local reading copy could not be linked.") })
-+            return
-+        end
-+        -- The upload returned this book ID and its authenticated detail identifies the file.
-+        -- Persist the association so later Open/Continue taps reuse this same local copy.
-+        BookOrbitStateManager.linkFile(digest, files[1].id, detail.id, job.path)
-+        self:refreshOnDevice()
-+        self.on_device = self.on_device or {}
-+        self.on_device[detail.id] = job.path
-+        self.on_device_files = self.on_device_files or {}
-+        self.on_device_files[files[1].id] = job.path
-+        if self.markStackDirty then self:markStackDirty() end
-+        if not self.catalog_closed then self:openDownloadedFile(job.path) end
-+    end)
-+end
-+
-+
- function BookOrbitCatalog:filterSummary(query)
-     local parts = {}
-     if query.readStatus then
-diff --git a/koreader-plugin/bookorbit.koplugin/main.lua b/koreader-plugin/bookorbit.koplugin/main.lua
-index 20f47b3..e2adbfe 100644
---- a/koreader-plugin/bookorbit.koplugin/main.lua
-+++ b/koreader-plugin/bookorbit.koplugin/main.lua
-@@ -53,7 +53,7 @@ local BookOrbitSweep = require("bookorbit_sweep")
- local BookOrbitUpdater = require("bookorbit_updater")
- local BookOrbitWifiSession = require("bookorbit_wifi_session")
- 
--local PLUGIN_VERSION = "2.7.0"
-+local PLUGIN_VERSION = "2.7.0-local-kindlefetch"
- 
- local SYNC_STRATEGY = {
-     PROMPT = 1,
 diff --git a/packages/types/src/index.ts b/packages/types/src/index.ts
 index 7b262c8..10197c3 100644
 --- a/packages/types/src/index.ts
@@ -731,3 +596,297 @@ index f629021..1d6f3c5 100644
    return value;
  }
  
+diff --git a/koreader-plugin/bookorbit.koplugin/bookorbit_board_data.lua b/koreader-plugin/bookorbit.koplugin/bookorbit_board_data.lua
+index aea8928..e3050ba 100644
+--- a/koreader-plugin/bookorbit.koplugin/bookorbit_board_data.lua
++++ b/koreader-plugin/bookorbit.koplugin/bookorbit_board_data.lua
+@@ -202,7 +202,8 @@ function BoardData.yearMinutes(now, server_year)
+         else
+             local key = dateKey(t)
+             local local_min = (daily[key] or 0) / 60
+-            values[i] = math.floor(math.max(local_min, server[key] or 0) + 0.5)
++            local minutes = math.max(local_min, server[key] or 0)
++            values[i] = minutes > 0 and math.max(1, math.floor(minutes + 0.5)) or 0
+         end
+     end
+     return values, start + 12 * 3600, today
+@@ -748,11 +749,9 @@ function BoardData.build(catalog, context, now)
+     d.today_min = week[7]
+     d.week_min = 0
+     for _i, v in ipairs(week) do d.week_min = d.week_min + v end
+-    -- The streak is the server's account streak; a device whose own reading
+-    -- has not synced yet still counts today.
+-    if d.streak.current == 0 and d.today_min > 0 then d.streak.current = 1 end
+     d.streak_week = {}
+     for i = 1, 7 do d.streak_week[i] = (week[i] or 0) > 0 or d.streak.last_seven[i] == true end
++    require("bookorbit_continuity").streak(d.streak,d.streak_week,d.heatmap,today_index)
+ 
+     local year_ago = type(body.yearAgo) == "table" and body.yearAgo or nil
+     if year_ago and type(year_ago.book) == "table" then
+diff --git a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
+index 6feb25e..0b1849e 100644
+--- a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
++++ b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
+@@ -697,7 +697,7 @@ function BookOrbitCatalog:onDeviceBookPath(book)
+ end
+ 
+ function BookOrbitCatalog:isOnDevice(book)
+-    return self:onDeviceBookPath(book) ~= nil
++    return self:onDeviceBookPath(book) ~= nil or require("bookorbit_continuity").resume(self,book) ~= nil
+ end
+ 
+ -- The local file a Continue-reading tap should resume: only when the
+@@ -705,7 +705,7 @@ end
+ -- the tap to the detail page instead.
+ function BookOrbitCatalog:dashboardResumePath(book)
+     if self.settings.catalog_dashboard_tap_resumes == false then return nil end
+-    return self:onDeviceBookPath(book)
++    return require("bookorbit_continuity").resume(self,book) or self:onDeviceBookPath(book)
+ end
+ 
+ function BookOrbitCatalog:onDeviceFilePath(file)
+@@ -1256,19 +1256,53 @@ end
+ -- The search panel: the field, then recent searches, over the page.
+ function BookOrbitCatalog:promptSearch(params, scope_title, initial)
+     local TextEntry = require("bookorbit_text_entry")
++    local shared = require("pluginshare")
++    local MenuUI = require("bookorbit_menu_ui")
+     local recents = self.settings.catalog_recent_searches or {}
+     local scoped = scope_title and scope_title ~= ""
++    local function searchBelow()
++        local native = TextEntry.searchBelow(recents)
++        return function(page, w, max_h, has_text)
++            if not has_text then return native(page, w, max_h, has_text) end
++            local iw = MenuUI.rowsIn(w)
++            local rows = {
++                MenuUI.row(iw, { icon = "search", label = _("Search library"), sub = _("Or press Enter on the keyboard"), chevron = true, bold = true, action = { kind = "submit" } }),
++            }
++            if type(shared.kindlefetch_search) == "function" and shared.kindlefetch_import_api == 1 then
++                rows[#rows + 1] = MenuUI.row(iw, { icon = "download", label = _("Search Z-Library"), sub = _("Import into BookOrbit, then open"), chevron = true, action = { kind = "kindlefetch-import" } })
++            end
++            return { MenuUI.group(w, rows) }
++        end
++    end
+     TextEntry.open{
+         title = scoped and T(_("Search in %1"), scope_title) or _("Search BookOrbit"),
+         value = initial or "",
+         hint = _("Title, author, series or ISBN"),
+         icon = "search",
+-        below = TextEntry.searchBelow(recents),
++        below = searchBelow(),
+         on_submit = function(q)
+             self:runSearch(params, q, scope_title)
+         end,
+         on_action = function(page, action)
+-            if action.kind == "recent" then
++            if action.kind == "kindlefetch-import" then
++                local q = util.trim(page:entryText() or "")
++                if q == "" then return end
++                local search = shared.kindlefetch_search
++                if type(search) ~= "function" or shared.kindlefetch_import_api ~= 1 then
++                    UIManager:show(InfoMessage:new{ text = _("Enable Kindle Fetch 0.10.0 or later and restart KOReader to search Z-Library.") })
++                    return
++                end
++                page:close()
++                UIManager:tickAfterNext(function()
++                    local ok, opened = pcall(search, q, {
++                        kind = "bookorbit", server_url = self.client.server_url,
++                        on_imported = function(job) self:acceptKindleFetchImport(job) end,
++                    })
++                    if not ok or not opened then
++                        UIManager:show(InfoMessage:new{ text = _("Could not open Z-Library search. Open Kindle Fetch from KOReader's menu and try again.") })
++                    end
++                end)
++            elseif action.kind == "recent" then
+                 local q = recents[action.index]
+                 if not q then return end
+                 page:close()
+@@ -1276,13 +1310,60 @@ function BookOrbitCatalog:promptSearch(params, scope_title, initial)
+             elseif action.kind == "clear-recents" then
+                 recents = {}
+                 self:persistSetting("catalog_recent_searches", recents)
+-                page.opts.below = TextEntry.searchBelow(recents)
++                page.opts.below = searchBelow()
+                 page:refresh()
+             end
+         end,
+     }
+ end
+ 
++-- A BookOrbit search imports before opening. Reuse and link the bytes already fetched.
++function BookOrbitCatalog:acceptKindleFetchImport(job)
++    if type(job) ~= "table" or not tonumber(job.book_id) then return end
++    self:runConnected(function()
++        local detail, err = self:fetch(_("Opening imported BookOrbit book..."), function()
++            return self.client:catalogBook(job.book_id)
++        end)
++        if not detail then
++            self:showRetry(err, function() self:acceptKindleFetchImport(job) end)
++            return
++        end
++        self:cacheBookDetail(detail)
++        if not job.path or lfs.attributes(job.path, "mode") ~= "file" then
++            if not self.catalog_closed then self:showBookDetail(detail) end
++            return
++        end
++        local files = {}
++        for _, file in ipairs(self:supportedFiles(detail)) do
++            if string.lower(file.format or "") == string.lower(job.file_type or "") then
++                files[#files + 1] = file
++            end
++        end
++        if #files ~= 1 then
++            UIManager:show(InfoMessage:new{
++                text = _("Imported into BookOrbit, but the uploaded file could not be identified. The local copy is retained."),
++            })
++            return
++        end
++        local ok, digest = pcall(util.partialMD5, job.path)
++        if not ok or not digest then
++            UIManager:show(InfoMessage:new{ text = _("Imported into BookOrbit, but the local reading copy could not be linked.") })
++            return
++        end
++        -- The upload returned this book ID and its authenticated detail identifies the file.
++        -- Persist the association so later Open/Continue taps reuse this same local copy.
++        BookOrbitStateManager.linkFile(digest, files[1].id, detail.id, job.path)
++        self:refreshOnDevice()
++        self.on_device = self.on_device or {}
++        self.on_device[detail.id] = job.path
++        self.on_device_files = self.on_device_files or {}
++        self.on_device_files[files[1].id] = job.path
++        if self.markStackDirty then self:markStackDirty() end
++        if not self.catalog_closed then self:openDownloadedFile(job.path) end
++    end)
++end
++
++
+ function BookOrbitCatalog:filterSummary(query)
+     local parts = {}
+     if query.readStatus then
+diff --git a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog_detail.lua b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog_detail.lua
+index b464407..21e3627 100644
+--- a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog_detail.lua
++++ b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog_detail.lua
+@@ -165,7 +165,7 @@ function CatalogDetail:detailReadPath(detail)
+         end
+     end
+     if fallback then return fallback end
+-    return self:onDeviceBookPath(detail)
++    return self:onDeviceBookPath(detail) or require("bookorbit_continuity").resume(self,detail)
+ end
+ 
+ 
+diff --git a/koreader-plugin/bookorbit.koplugin/bookorbit_continuity.lua b/koreader-plugin/bookorbit.koplugin/bookorbit_continuity.lua
+new file mode 100644
+index 0000000..4ad8c4a
+--- /dev/null
++++ b/koreader-plugin/bookorbit.koplugin/bookorbit_continuity.lua
+@@ -0,0 +1,95 @@
++-- A display-only join. Never change sync targets, hashes, sidecars or progress.
++local M = {}
++function M.streak(streak, week, values, last)
++    local run, best, current = 0, 0, 0
++    for i=1,last do
++        local active = (values[i] or 0)>0 or (i>last-7 and week[i-last+7])
++        run = active and run+1 or 0
++        best = math.max(best,run)
++        if i==last or i==last-1 then
++            if active then current=run end
++        end
++    end
++    streak.current=math.max(streak.current or 0,current)
++    streak.longest=math.max(streak.longest or 0,best,streak.current)
++end
++
++-- Only explicitly paired file fingerprints can recover an absent path.
++-- A local registry lives outside the plugin so upgrades preserve it.
++local links
++local function registry()
++    local f=io.open(require("datastorage"):getSettingsDir().."/bookorbit_editions.json","rb")
++    if not f then return {} end
++    local ok,t=pcall(require("json").decode,f:read("*a"));f:close()
++    if not ok or type(t)~="table" then return {} end
++    for _,pair in ipairs(t) do
++        if type(pair)~="table" then return {} end
++        for _,edition in ipairs(pair) do
++            if type(edition)~="table" or type(edition.hashes)~="table" or type(edition.id)~="number"
++                or type(edition.path)~="string" or type(edition.title)~="string" then return {} end
++        end
++    end
++    return t
++end
++
++function M.link(book)
++    if not book or not book.id then return end
++    if links==nil then
++        local ok,t=pcall(registry)
++        links=ok and t or {}
++    end
++    for _,pair in ipairs(links) do
++        for _,edition in ipairs(pair) do
++            if type(edition)=="table" and edition.id==book.id and edition.title==book.title then return pair end
++        end
++    end
++end
++
++function M.resolve(pair,paths,history,exists,digest)
++    local allowed, bypath, candidates={},{},{}
++    for _,edition in ipairs(pair) do
++        for _,hash in ipairs(edition.hashes) do allowed[hash]=true end
++        if edition.path then candidates[edition.path]=true end
++        local path=paths[edition.id]
++        if path and exists(path) then bypath[path]=true end
++    end
++    local best,stamp=nil,-1
++    for _,item in ipairs(history) do
++        local path=item.file
++        local time=tonumber(item.time) or 0
++        if path and (bypath[path] or candidates[path]) and time>stamp and path:lower():match("%.epub$") and exists(path) then
++            local ok,key=pcall(digest,path)
++            if bypath[path] or ok and allowed[key] then best,stamp=path,time end
++        end
++    end
++    if best then return best end
++    for _,edition in ipairs(pair) do
++        if edition.path and exists(edition.path) then
++            local ok,key=pcall(digest,edition.path)
++            if ok and allowed[key] then return edition.path end
++        end
++    end
++    for _,edition in ipairs(pair) do
++        local path=paths[edition.id]
++        if path and bypath[path] then return path end
++    end
++end
++
++local cache={}
++function M.resume(catalog,book)
++    local pair=M.link(book)
++    if not pair then return end
++    local lfs=require("libs/libkoreader-lfs")
++    local history=require("readhistory").hist or {}
++    local first=history[1] or {}
++    local key=table.concat({catalog.on_device_generation or 0,first.file or "",first.time or 0,#history},"|")
++    local function exists(path) return lfs.attributes(path,"mode")=="file" end
++    local entry=cache[pair]
++    if entry and entry.key==key and entry.path and exists(entry.path) then return entry.path end
++    local util=require("util")
++    local paths=catalog.on_device or {}
++    local path=M.resolve(pair,paths,history,exists,util.partialMD5)
++    cache[pair]={key=key,path=path}
++    return path
++end
++return M
+diff --git a/koreader-plugin/bookorbit.koplugin/main.lua b/koreader-plugin/bookorbit.koplugin/main.lua
+index 20f47b3..b6f8897 100644
+--- a/koreader-plugin/bookorbit.koplugin/main.lua
++++ b/koreader-plugin/bookorbit.koplugin/main.lua
+@@ -53,7 +53,7 @@ local BookOrbitSweep = require("bookorbit_sweep")
+ local BookOrbitUpdater = require("bookorbit_updater")
+ local BookOrbitWifiSession = require("bookorbit_wifi_session")
+ 
+-local PLUGIN_VERSION = "2.7.0"
++local PLUGIN_VERSION = "2.7.1-kindlefetch"
+ 
+ local SYNC_STRATEGY = {
+     PROMPT = 1,

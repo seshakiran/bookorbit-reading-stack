@@ -1,9 +1,11 @@
 <!-- plugin-news -->
 ## What’s new in BookOrbit 3.14.0
 
-BookOrbit 3.14.0 brings a new KOReader home screen. The native Mac build keeps Audiobook Studio, the catalog query fix and the optional Kindle Fetch search and import action. Its reader reports **2.7.0-local-kindlefetch**.
+BookOrbit 3.14.0 brings a new KOReader home screen. The native Mac build keeps Audiobook Studio, the catalog query fix and the optional Kindle Fetch search and import action. Its reader reports **2.7.1-kindlefetch**.
 
 [Changelog](CHANGELOG.md) · [Release details](RELEASE_NOTES.md) · [Setup and update notes](RELEASE_NOTES.md)
+The shorter version label fits the server’s 20-character sync limit. Home combines local reading days with account history, including days waiting for upload. A gap still breaks a streak.
+
 <!-- /plugin-news -->
 
 <div align="center">

@@ -23,18 +23,19 @@ V2_PATCHED_SHA256 = 'cd63083c55c6823e9afbdf1649915263ee069486a88438583e798f1d2ac
 V261_BASE_SHA256 = '0780a6f179b626f7af402616ec2240d9b93a71453317003bf65db17ba8f885aa'
 V261_PATCHED_SHA256 = '71dc220f439b0d577c78ca322f568e99a2d3499e50778da79322ce4656a7ab5c'
 V261_MAIN_SHA256 = '904dc753a5da4bee91593f96e2aa23bd255aa41ad2571fd57609371d9992e103'
-V261_MAIN_PATCHED_SHA256 = '1d7be50d203146dba8bb4b9dfbcc4d11fd17f189b642bf1502a653d38a5e06b0'
-LOCAL_VERSION = '2.6.2-local-kindlefetch'
+V261_MAIN_PATCHED_SHA256 = 'e9f788ab7badc3fd39e9b08c86d34698d7568f3855c360a506abbbb7c86d2bfd'
+LOCAL_VERSION = '2.6.2-kindlefetch'
 
 
 V270_BASE_SHA256 = 'd381ccc5a3b51ffca7acb02b0d5ea57097d97de4c08960e4caf2be1963478cb2'
 V270_PATCHED_SHA256 = '40e2ea39e47bd3de8fb5a9c19c9e7325f415ce5f7208ce84cc9c17c9c2983541'
 V270_MAIN_SHA256 = '482f14c830006d26a6db8108a13b6a1913d7bd904d2923c3df056bdbd2476992'
-V270_MAIN_PATCHED_SHA256 = '62b1d7ac05f7069fa32c275540dff2d03f676a263c2c763dce4ec36ce1abc3c5'
+V270_MAIN_PATCHED_SHA256 = 'ae5664f611d29e069d7061d37175461f437a68b9d1ebd75138d6999ed565747c'
 
 
 def apply_versioned(plugin: Path, original_version, local_version, base_hash, patched_hash, main_hash, output_hash):
     catalog, main = plugin / 'bookorbit_catalog.lua', plugin / 'main.lua'
+    if len(local_version)>20: raise SystemExit("BookOrbit version exceeds the sync API limit")
     original = catalog.read_bytes()
     main_bytes = main.read_bytes() if main.is_file() else b''
     if hashlib.sha256(main_bytes).hexdigest() not in (main_hash, output_hash):
@@ -69,7 +70,7 @@ def apply(source: Path):
         apply_versioned(plugin, '2.6.1', LOCAL_VERSION, V261_BASE_SHA256, V261_PATCHED_SHA256, V261_MAIN_SHA256, V261_MAIN_PATCHED_SHA256)
         return
     if digest in (V270_BASE_SHA256, V270_PATCHED_SHA256):
-        apply_versioned(plugin, '2.7.0', '2.7.0-local-kindlefetch', V270_BASE_SHA256, V270_PATCHED_SHA256, V270_MAIN_SHA256, V270_MAIN_PATCHED_SHA256)
+        apply_versioned(plugin, '2.7.0', '2.7.0-kindlefetch', V270_BASE_SHA256, V270_PATCHED_SHA256, V270_MAIN_SHA256, V270_MAIN_PATCHED_SHA256)
         return
     if digest in (PATCHED_SHA256, V2_PATCHED_SHA256):
         print('Reader search bridge already applied.')
