@@ -2,7 +2,7 @@
 """Apply the optional Kindle Fetch search bridge to BookOrbit's reader plugin.
 
 Accept a bookorbit.koplugin directory or the pinned BookOrbit source checkout.
-Reviewed 1.5.5, 2.0.0 and 2.6.1 catalog files are supported; settings are never touched.
+Reviewed 1.5.5, 2.0.0 2.6.1 and 2.7.0 catalog files are supported; settings are never touched.
 """
 import argparse
 import hashlib
@@ -27,29 +27,35 @@ V261_MAIN_PATCHED_SHA256 = '1d7be50d203146dba8bb4b9dfbcc4d11fd17f189b642bf1502a6
 LOCAL_VERSION = '2.6.2-local-kindlefetch'
 
 
-def apply_v261(plugin: Path):
+V270_BASE_SHA256 = 'd381ccc5a3b51ffca7acb02b0d5ea57097d97de4c08960e4caf2be1963478cb2'
+V270_PATCHED_SHA256 = '40e2ea39e47bd3de8fb5a9c19c9e7325f415ce5f7208ce84cc9c17c9c2983541'
+V270_MAIN_SHA256 = '482f14c830006d26a6db8108a13b6a1913d7bd904d2923c3df056bdbd2476992'
+V270_MAIN_PATCHED_SHA256 = '62b1d7ac05f7069fa32c275540dff2d03f676a263c2c763dce4ec36ce1abc3c5'
+
+
+def apply_versioned(plugin: Path, original_version, local_version, base_hash, patched_hash, main_hash, output_hash):
     catalog, main = plugin / 'bookorbit_catalog.lua', plugin / 'main.lua'
     original = catalog.read_bytes()
     main_bytes = main.read_bytes() if main.is_file() else b''
-    if hashlib.sha256(main_bytes).hexdigest() not in (V261_MAIN_SHA256, V261_MAIN_PATCHED_SHA256):
+    if hashlib.sha256(main_bytes).hexdigest() not in (main_hash, output_hash):
         raise SystemExit('Unsupported or modified main.lua; preserve your current files.')
     # Prepare and verify both outputs before changing the installed source.
     with tempfile.TemporaryDirectory(prefix='reader-search-') as tmp:
         staged = Path(tmp) / catalog.name
         staged.write_bytes(original)
-        if hashlib.sha256(original).hexdigest() == V261_BASE_SHA256:
+        if hashlib.sha256(original).hexdigest() == base_hash:
             subprocess.run(['git', 'apply', str(ROOT / 'patches/bookorbit-kindlefetch-search-v2.patch')], cwd=tmp, check=True)
         patched = staged.read_bytes()
-    new_main = main_bytes.replace(b'local PLUGIN_VERSION = "2.6.1"',
-                                  f'local PLUGIN_VERSION = "{LOCAL_VERSION}"'.encode())
-    if (hashlib.sha256(patched).hexdigest() != V261_PATCHED_SHA256 or
-            hashlib.sha256(new_main).hexdigest() != V261_MAIN_PATCHED_SHA256):
+    new_main = main_bytes.replace(f'local PLUGIN_VERSION = "{original_version}"'.encode(),
+                                  f'local PLUGIN_VERSION = "{local_version}"'.encode())
+    if (hashlib.sha256(patched).hexdigest() != patched_hash or
+            hashlib.sha256(new_main).hexdigest() != output_hash):
         raise SystemExit('Unexpected patched output; source was not changed.')
     if patched != original:
         catalog.write_bytes(patched)
     if new_main != main_bytes:
         main.write_bytes(new_main)
-    print(f'Reader search bridge ready: {LOCAL_VERSION}. Check for update from KOReader.')
+    print(f'Reader search bridge ready: {local_version}. Check for update from KOReader.')
 
 
 def apply(source: Path):
@@ -60,13 +66,16 @@ def apply(source: Path):
         raise SystemExit('BookOrbit reader plugin not found at this path.')
     digest = hashlib.sha256(catalog.read_bytes()).hexdigest()
     if digest in (V261_BASE_SHA256, V261_PATCHED_SHA256):
-        apply_v261(plugin)
+        apply_versioned(plugin, '2.6.1', LOCAL_VERSION, V261_BASE_SHA256, V261_PATCHED_SHA256, V261_MAIN_SHA256, V261_MAIN_PATCHED_SHA256)
+        return
+    if digest in (V270_BASE_SHA256, V270_PATCHED_SHA256):
+        apply_versioned(plugin, '2.7.0', '2.7.0-local-kindlefetch', V270_BASE_SHA256, V270_PATCHED_SHA256, V270_MAIN_SHA256, V270_MAIN_PATCHED_SHA256)
         return
     if digest in (PATCHED_SHA256, V2_PATCHED_SHA256):
         print('Reader search bridge already applied.')
         return
     if digest not in (BASE_SHA256, PREVIOUS_SHA256, V2_BASE_SHA256):
-        raise SystemExit('Unsupported or modified catalog. This patch requires a reviewed BookOrbit plugin 1.5.5, 2.0.0 or 2.6.1; preserve your current files.')
+        raise SystemExit('Unsupported or modified catalog. This patch requires a reviewed BookOrbit plugin 1.5.5, 2.0.0 2.6.1 or 2.7.0; preserve your current files.')
     patch_name = 'bookorbit-kindlefetch-import-upgrade.patch' if digest == PREVIOUS_SHA256 else 'bookorbit-kindlefetch-search.patch'
     if digest == V2_BASE_SHA256:
         patch_name = 'bookorbit-kindlefetch-search-v2.patch'

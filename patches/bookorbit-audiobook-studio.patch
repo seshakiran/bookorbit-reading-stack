@@ -1,67 +1,3 @@
-diff --git a/client/src/views/BookDetailView.vue b/client/src/views/BookDetailView.vue
-index 8e923f1..4a7cdbc 100644
---- a/client/src/views/BookDetailView.vue
-+++ b/client/src/views/BookDetailView.vue
-@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onMounted, provide, watch } from 'vue'
- import { useRoute } from 'vue-router'
- import { useI18n } from 'vue-i18n'
- import type { BookDetail, BookMetadataLockField } from '@bookorbit/types'
-+import AudiobookStudio from '@/features/book/components/detail/AudiobookStudio.vue'
- import BookDetailLayout from '@/features/book/components/detail/BookDetailLayout.vue'
- import DetailsTab from '@/features/book/components/detail/tabs/DetailsTab.vue'
- import FilesTab from '@/features/book/components/detail/tabs/FilesTab.vue'
-@@ -136,6 +137,7 @@ function onCoverChanged() {
-   <BookDetailLayout :book-id="bookId" :cover-tint="coverTint">
-     <Transition name="content" mode="out-in">
-       <div v-if="detail" key="detail" class="@container/book-detail h-full">
-+        <AudiobookStudio v-if="tab === 'details'" :key="bookId" :book-id="bookId" />
-         <!--
-           Only the two lazy tabs are cached. Both fetch on mount, so without this every return
-           replays blank -> skeleton -> content in under 120ms, which reads as a flash rather than
-diff --git a/packages/types/src/index.ts b/packages/types/src/index.ts
-index 3398b3c..a22e86e 100644
---- a/packages/types/src/index.ts
-+++ b/packages/types/src/index.ts
-@@ -82,3 +82,5 @@ export * from "./cron";
- export * from "./tts";
- export * from "./watch-download";
- export * from "./podcast";
-+
-+export * from "./studio";
-diff --git a/server/src/config/config.ts b/server/src/config/config.ts
-index ba47a59..c9c6b03 100644
---- a/server/src/config/config.ts
-+++ b/server/src/config/config.ts
-@@ -3,6 +3,9 @@ import { join, resolve } from 'path';
- 
- import { DEV_CLIENT_ORIGIN } from './dev-client-origin';
- export const appConfig = registerAs('app', () => ({
-+  studioPython: process.env.STUDIO_PYTHON?.trim() || '',
-+  studioWorker: process.env.STUDIO_WORKER?.trim() || '',
-+  studioConfig: process.env.STUDIO_CONFIG?.trim() || '',
-   nodeEnv: process.env.NODE_ENV ?? 'development',
-   host: process.env.HOST?.trim() || '0.0.0.0',
-   appUrl: process.env.APP_URL ?? DEV_CLIENT_ORIGIN,
-diff --git a/server/src/modules/audiobook/audiobook.module.ts b/server/src/modules/audiobook/audiobook.module.ts
-index ea35b68..bc48c8e 100644
---- a/server/src/modules/audiobook/audiobook.module.ts
-+++ b/server/src/modules/audiobook/audiobook.module.ts
-@@ -1,3 +1,5 @@
-+import { StudioService } from './studio.service';
-+import { StudioController } from './studio.controller';
- import { Module } from '@nestjs/common';
- 
- import { BookModule } from '../book/book.module';
-@@ -7,7 +9,7 @@ import { AudiobookService } from './audiobook.service';
- 
- @Module({
-   imports: [BookModule],
--  controllers: [AudiobookController],
--  providers: [AudiobookRepository, AudiobookService],
-+  controllers: [AudiobookController, StudioController],
-+  providers: [AudiobookRepository, AudiobookService, StudioService],
- })
- export class AudiobookModule {}
 diff --git a/client/src/features/book/components/detail/AudiobookStudio.vue b/client/src/features/book/components/detail/AudiobookStudio.vue
 new file mode 100644
 index 0000000..480c480
@@ -280,6 +216,170 @@ index 0000000..9e8e3a7
 +  })
 +  return { status, error, busy, linkId, refresh, create, link, listen }
 +}
+diff --git a/client/src/views/BookDetailView.vue b/client/src/views/BookDetailView.vue
+index 8b3874d..9436b10 100644
+--- a/client/src/views/BookDetailView.vue
++++ b/client/src/views/BookDetailView.vue
+@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
+ import { useI18n } from 'vue-i18n'
+ import { toast } from 'vue-sonner'
+ import type { BookDetail, BookLinksChangedEvent, BookMergedEvent, BookMetadataLockField } from '@bookorbit/types'
++import AudiobookStudio from '@/features/book/components/detail/AudiobookStudio.vue'
+ import BookDetailLayout from '@/features/book/components/detail/BookDetailLayout.vue'
+ import DetailsTab from '@/features/book/components/detail/tabs/DetailsTab.vue'
+ import FilesTab from '@/features/book/components/detail/tabs/FilesTab.vue'
+@@ -222,6 +223,7 @@ function onChaptersChanged() {
+   >
+     <Transition name="content" mode="out-in">
+       <div v-if="detail" key="detail" class="@container/book-detail h-full">
++        <AudiobookStudio v-if="tab === 'details'" :key="bookId" :book-id="bookId" />
+         <!--
+           Only the two lazy tabs are cached. Both fetch on mount, so without this every return
+           replays blank -> skeleton -> content in under 120ms, which reads as a flash rather than
+diff --git a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
+index 6feb25e..ae43696 100644
+--- a/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
++++ b/koreader-plugin/bookorbit.koplugin/bookorbit_catalog.lua
+@@ -1256,19 +1256,53 @@ end
+ -- The search panel: the field, then recent searches, over the page.
+ function BookOrbitCatalog:promptSearch(params, scope_title, initial)
+     local TextEntry = require("bookorbit_text_entry")
++    local shared = require("pluginshare")
++    local MenuUI = require("bookorbit_menu_ui")
+     local recents = self.settings.catalog_recent_searches or {}
+     local scoped = scope_title and scope_title ~= ""
++    local function searchBelow()
++        local native = TextEntry.searchBelow(recents)
++        return function(page, w, max_h, has_text)
++            if not has_text then return native(page, w, max_h, has_text) end
++            local iw = MenuUI.rowsIn(w)
++            local rows = {
++                MenuUI.row(iw, { icon = "search", label = _("Search library"), sub = _("Or press Enter on the keyboard"), chevron = true, bold = true, action = { kind = "submit" } }),
++            }
++            if type(shared.kindlefetch_search) == "function" and shared.kindlefetch_import_api == 1 then
++                rows[#rows + 1] = MenuUI.row(iw, { icon = "download", label = _("Search Z-Library"), sub = _("Import into BookOrbit, then open"), chevron = true, action = { kind = "kindlefetch-import" } })
++            end
++            return { MenuUI.group(w, rows) }
++        end
++    end
+     TextEntry.open{
+         title = scoped and T(_("Search in %1"), scope_title) or _("Search BookOrbit"),
+         value = initial or "",
+         hint = _("Title, author, series or ISBN"),
+         icon = "search",
+-        below = TextEntry.searchBelow(recents),
++        below = searchBelow(),
+         on_submit = function(q)
+             self:runSearch(params, q, scope_title)
+         end,
+         on_action = function(page, action)
+-            if action.kind == "recent" then
++            if action.kind == "kindlefetch-import" then
++                local q = util.trim(page:entryText() or "")
++                if q == "" then return end
++                local search = shared.kindlefetch_search
++                if type(search) ~= "function" or shared.kindlefetch_import_api ~= 1 then
++                    UIManager:show(InfoMessage:new{ text = _("Enable Kindle Fetch 0.10.0 or later and restart KOReader to search Z-Library.") })
++                    return
++                end
++                page:close()
++                UIManager:tickAfterNext(function()
++                    local ok, opened = pcall(search, q, {
++                        kind = "bookorbit", server_url = self.client.server_url,
++                        on_imported = function(job) self:acceptKindleFetchImport(job) end,
++                    })
++                    if not ok or not opened then
++                        UIManager:show(InfoMessage:new{ text = _("Could not open Z-Library search. Open Kindle Fetch from KOReader's menu and try again.") })
++                    end
++                end)
++            elseif action.kind == "recent" then
+                 local q = recents[action.index]
+                 if not q then return end
+                 page:close()
+@@ -1276,13 +1310,60 @@ function BookOrbitCatalog:promptSearch(params, scope_title, initial)
+             elseif action.kind == "clear-recents" then
+                 recents = {}
+                 self:persistSetting("catalog_recent_searches", recents)
+-                page.opts.below = TextEntry.searchBelow(recents)
++                page.opts.below = searchBelow()
+                 page:refresh()
+             end
+         end,
+     }
+ end
+ 
++-- A BookOrbit search imports before opening. Reuse and link the bytes already fetched.
++function BookOrbitCatalog:acceptKindleFetchImport(job)
++    if type(job) ~= "table" or not tonumber(job.book_id) then return end
++    self:runConnected(function()
++        local detail, err = self:fetch(_("Opening imported BookOrbit book..."), function()
++            return self.client:catalogBook(job.book_id)
++        end)
++        if not detail then
++            self:showRetry(err, function() self:acceptKindleFetchImport(job) end)
++            return
++        end
++        self:cacheBookDetail(detail)
++        if not job.path or lfs.attributes(job.path, "mode") ~= "file" then
++            if not self.catalog_closed then self:showBookDetail(detail) end
++            return
++        end
++        local files = {}
++        for _, file in ipairs(self:supportedFiles(detail)) do
++            if string.lower(file.format or "") == string.lower(job.file_type or "") then
++                files[#files + 1] = file
++            end
++        end
++        if #files ~= 1 then
++            UIManager:show(InfoMessage:new{
++                text = _("Imported into BookOrbit, but the uploaded file could not be identified. The local copy is retained."),
++            })
++            return
++        end
++        local ok, digest = pcall(util.partialMD5, job.path)
++        if not ok or not digest then
++            UIManager:show(InfoMessage:new{ text = _("Imported into BookOrbit, but the local reading copy could not be linked.") })
++            return
++        end
++        -- The upload returned this book ID and its authenticated detail identifies the file.
++        -- Persist the association so later Open/Continue taps reuse this same local copy.
++        BookOrbitStateManager.linkFile(digest, files[1].id, detail.id, job.path)
++        self:refreshOnDevice()
++        self.on_device = self.on_device or {}
++        self.on_device[detail.id] = job.path
++        self.on_device_files = self.on_device_files or {}
++        self.on_device_files[files[1].id] = job.path
++        if self.markStackDirty then self:markStackDirty() end
++        if not self.catalog_closed then self:openDownloadedFile(job.path) end
++    end)
++end
++
++
+ function BookOrbitCatalog:filterSummary(query)
+     local parts = {}
+     if query.readStatus then
+diff --git a/koreader-plugin/bookorbit.koplugin/main.lua b/koreader-plugin/bookorbit.koplugin/main.lua
+index 20f47b3..e2adbfe 100644
+--- a/koreader-plugin/bookorbit.koplugin/main.lua
++++ b/koreader-plugin/bookorbit.koplugin/main.lua
+@@ -53,7 +53,7 @@ local BookOrbitSweep = require("bookorbit_sweep")
+ local BookOrbitUpdater = require("bookorbit_updater")
+ local BookOrbitWifiSession = require("bookorbit_wifi_session")
+ 
+-local PLUGIN_VERSION = "2.7.0"
++local PLUGIN_VERSION = "2.7.0-local-kindlefetch"
+ 
+ local SYNC_STRATEGY = {
+     PROMPT = 1,
+diff --git a/packages/types/src/index.ts b/packages/types/src/index.ts
+index 7b262c8..10197c3 100644
+--- a/packages/types/src/index.ts
++++ b/packages/types/src/index.ts
+@@ -131,3 +131,4 @@ export * from "./story-guide-payload";
+ export * from "./story-guide";
+ export * from "./story-guide-fixes";
+ export * from "./setup-overview";
++export * from "./studio";
 diff --git a/packages/types/src/studio.ts b/packages/types/src/studio.ts
 new file mode 100644
 index 0000000..a266cfd
@@ -299,6 +399,40 @@ index 0000000..a266cfd
 +  canCreate: boolean;
 +  hasEpub: boolean;
 +}
+diff --git a/server/src/config/config.ts b/server/src/config/config.ts
+index d43710f..be6e977 100644
+--- a/server/src/config/config.ts
++++ b/server/src/config/config.ts
+@@ -3,6 +3,9 @@ import { join, resolve } from 'path';
+ 
+ import { DEV_CLIENT_ORIGIN } from './dev-client-origin';
+ export const appConfig = registerAs('app', () => ({
++  studioPython: process.env.STUDIO_PYTHON?.trim() || '',
++  studioWorker: process.env.STUDIO_WORKER?.trim() || '',
++  studioConfig: process.env.STUDIO_CONFIG?.trim() || '',
+   nodeEnv: process.env.NODE_ENV ?? 'development',
+   host: process.env.HOST?.trim() || '0.0.0.0',
+   appUrl: process.env.APP_URL ?? DEV_CLIENT_ORIGIN,
+diff --git a/server/src/modules/audiobook/audiobook.module.ts b/server/src/modules/audiobook/audiobook.module.ts
+index 866514b..cf1c4b1 100644
+--- a/server/src/modules/audiobook/audiobook.module.ts
++++ b/server/src/modules/audiobook/audiobook.module.ts
+@@ -1,3 +1,5 @@
++import { StudioService } from './studio.service';
++import { StudioController } from './studio.controller';
+ import { Module } from '@nestjs/common';
+ 
+ import { AchievementModule } from '../achievement/achievement.module';
+@@ -13,7 +15,7 @@ import { AudiobookService } from './audiobook.service';
+ 
+ @Module({
+   imports: [AchievementModule, AudiobookChaptersModule, BookCoverStoreModule, BookModule],
+-  controllers: [AudiobookUpNextController, AudiobookController],
+-  providers: [AudiobookRepository, AudiobookService, AudiobookUpNextRepository, AudiobookUpNextService],
++  controllers: [AudiobookUpNextController, AudiobookController, StudioController],
++  providers: [AudiobookRepository, AudiobookService, AudiobookUpNextRepository, AudiobookUpNextService, StudioService],
+ })
+ export class AudiobookModule {}
 diff --git a/server/src/modules/audiobook/dto/link-studio-audio.dto.ts b/server/src/modules/audiobook/dto/link-studio-audio.dto.ts
 new file mode 100644
 index 0000000..7def9f9
@@ -568,3 +702,32 @@ index 0000000..6f1a1e7
 +    return result.path;
 +  }
 +}
+diff --git a/server/src/modules/koreader/dto/koreader-catalog-query.dto.test.ts b/server/src/modules/koreader/dto/koreader-catalog-query.dto.test.ts
+index 107fa3c..b47bda3 100644
+--- a/server/src/modules/koreader/dto/koreader-catalog-query.dto.test.ts
++++ b/server/src/modules/koreader/dto/koreader-catalog-query.dto.test.ts
+@@ -112,6 +112,8 @@ describe('KoreaderCatalogBooksQueryDto buckets flag', () => {
+     ['true', true],
+     ['0', false],
+     ['false', false],
++    [1, true],
++    [0, false],
+   ])('parses buckets=%s', async (value, expected) => {
+     const dto = plainToInstance(KoreaderCatalogBooksQueryDto, { buckets: value });
+ 
+diff --git a/server/src/modules/koreader/dto/koreader-catalog-query.dto.ts b/server/src/modules/koreader/dto/koreader-catalog-query.dto.ts
+index f629021..1d6f3c5 100644
+--- a/server/src/modules/koreader/dto/koreader-catalog-query.dto.ts
++++ b/server/src/modules/koreader/dto/koreader-catalog-query.dto.ts
+@@ -56,8 +56,9 @@ export const KOREADER_CATALOG_SETTABLE_READ_STATUSES = [
+ ] as const satisfies readonly KoreaderCatalogSettableReadStatus[];
+ 
+ function parseQueryBoolean(value: unknown): unknown {
+-  if (value === true || value === 'true' || value === '1') return true;
+-  if (value === false || value === 'false' || value === '0') return false;
++  // A JSON body can carry the flag as the number 1 or 0; a query string always carries text.
++  if (value === true || value === 'true' || value === '1' || value === 1) return true;
++  if (value === false || value === 'false' || value === '0' || value === 0) return false;
+   return value;
+ }
+ 

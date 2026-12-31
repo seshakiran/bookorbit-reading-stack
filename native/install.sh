@@ -24,7 +24,7 @@ for name, repo in repos.items():
     subprocess.run(['git','-C',str(path),'fetch','--depth','1','origin',versions[name]],check=True)
     subprocess.run(['git','-C',str(path),'checkout','--detach','FETCH_HEAD'],check=True)
 PY
-npm install --prefix "$ROOT/tools" pnpm@11.22.0 --cache "$ROOT/cache/npm"
+npm install --prefix "$ROOT/tools" pnpm@12.30.1 --cache "$ROOT/cache/npm"
 export PATH="$ROOT/tools/node_modules/.bin:$PATH"
 python3.11 ../scripts/apply_studio.py "$ROOT/sources/bookorbit"
 (cd sources/bookorbit && pnpm install --frozen-lockfile && pnpm run build:server && pnpm --filter client run build-only)

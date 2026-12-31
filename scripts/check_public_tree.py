@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 allowed = {
     '.gitattributes', 'README.md', 'RELEASE_NOTES.md', 'LICENSE', 'THIRD_PARTY.md', 'CONTRIBUTING.md', '.gitignore',
-    '.github/workflows/validate.yml',
+    'CHANGELOG.md', '.github/plugin_notes.py', '.github/workflows/plugin-notes.yml', '.github/workflows/validate.yml',
     'assets/audio/marvin-reading-handoff-sample.mp3',
     'docs/AUDIOBOOK_STUDIO.md', 'scripts/apply_studio.py',
     'patches/bookorbit-audiobook-studio.patch', 'patches/bookorbit-numeric-buckets.patch', 'patches/bookorbit-kindlefetch-search.patch', 'patches/bookorbit-kindlefetch-search-v2.patch', 'patches/bookorbit-kindlefetch-import-upgrade.patch', 'patches/LICENSE',

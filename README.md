@@ -1,7 +1,7 @@
 <!-- plugin-news -->
-## What’s new in BookOrbit 3.13.0
+## What’s new in BookOrbit 3.14.0
 
-The optional Kindle Fetch bridge restores search and import in the bundled reader plugin. The patched reader reports 2.6.2-local-kindlefetch so the updater can detect it.
+BookOrbit 3.14.0 brings a new KOReader home screen. The native Mac build keeps Audiobook Studio, the catalog query fix and the optional Kindle Fetch search and import action. Its reader reports **2.7.0-local-kindlefetch**.
 
 [Changelog](CHANGELOG.md) · [Release details](RELEASE_NOTES.md) · [Setup and update notes](RELEASE_NOTES.md)
 <!-- /plugin-news -->
@@ -134,7 +134,7 @@ Install [Kindle Fetch](https://github.com/seshakiran/kindlefetch.koplugin) along
 
 **Confirmed working on the Viwoods AiPaper Mini — October 25, 2026:** after restarting KOReader, the user confirmed **“Both SimpleUI and import work.”** The tested setup is **SimpleUI 3.0.0 + BookOrbit reader plugin 2.0.0 with the Z-Library import patch + Kindle Fetch 0.10.0**. The test covered the SimpleUI home screen and a BookOrbit Z-Library import that uploads, opens, and reopens without a second download prompt. All **385 installed application files** had been read back and matched the prepared packages byte for byte.
 
-**BookOrbit 3.13.0 search repair:** upgrading to its bundled KOReader plugin 2.6.1 can remove the optional Kindle Fetch search bridge. The guarded helper now restores it and advertises **2.6.2-local-kindlefetch**. After the server administrator applies the patch, use **BookOrbit → Settings → About & updates → Check for update → Update now → Restart now** on the ereader. No manual ZIP transfer is needed for compatible installed plugins. See the [update instructions](docs/PLUGINS.md#restore-search-after-bookorbit-3130).
+**Earlier BookOrbit 3.13.0 search repair:** upgrading to its bundled KOReader plugin 2.6.1 can remove the optional Kindle Fetch search bridge. The guarded helper now restores it and advertises **2.6.2-local-kindlefetch**. After the server administrator applies the patch, use **BookOrbit → Settings → About & updates → Check for update → Update now → Restart now** on the ereader. No manual ZIP transfer is needed for compatible installed plugins. See the [update instructions](docs/PLUGINS.md#restore-search-after-bookorbit-3130).
 
 **Confirmed on the originating Viwoods AiPaper Mini on October 20, 2026:** imports upload and open successfully; reopening the book does **not** ask for another download. This was user-tested with Kindle Fetch **0.10.0** and the companion BookOrbit **1.5.5** catalog patch.
 

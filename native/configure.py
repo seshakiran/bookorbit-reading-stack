@@ -21,7 +21,7 @@ def save(name, values):
 
 common = {'TZ': 'UTC'}
 db = save('postgres', {'PGPASSWORD': secrets.token_hex(24)})
-save('bookorbit', {**common, 'NODE_ENV': 'production', 'HOST': '0.0.0.0', 'PORT': '3000',
+save('bookorbit', {**common, 'APP_VERSION': '3.14.0', 'NODE_ENV': 'production', 'HOST': '0.0.0.0', 'PORT': '3000',
     'DATABASE_URL': f'postgres://bookorbit:{db["PGPASSWORD"]}@127.0.0.1:54329/bookorbit',
     'APP_URL': 'http://localhost:3000', 'APP_DATA_PATH': str(ROOT / 'data/bookorbit'),
     'LIBRARY_BROWSE_ROOT': str(ROOT / 'library'), 'BOOK_DOCK_PATH': str(ROOT / 'dock'),
