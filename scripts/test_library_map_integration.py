@@ -138,7 +138,7 @@ class LibraryMapActivationTests(unittest.TestCase):
             response = type('Response', (), {'status': 200, 'read': lambda self: b'new website'})()
             with patch.object(deploy, 'listener', return_value=['1234']), patch.object(deploy, 'reading_state', return_value={'progress': {'sha256': 'same'}}), patch.object(deploy, 'urlopen', return_value=nullcontext(response)):
                 deploy.activate(native, release, backup)
-            self.assertEqual(public.resolve(), dist)
+            self.assertEqual(public.resolve(), dist.resolve())
             self.assertEqual((old / 'index.html').read_text(), 'old website')
             self.assertTrue((release / 'activated.json').is_file())
 
@@ -152,7 +152,7 @@ class LibraryMapActivationTests(unittest.TestCase):
             with patch.object(deploy, 'listener', return_value=['1234']), patch.object(deploy, 'reading_state', side_effect=[{'progress': 'before'}, {'progress': 'after'}]), patch.object(deploy, 'urlopen', return_value=nullcontext(response)):
                 with self.assertRaises(RuntimeError):
                     deploy.activate(native, release, backup)
-            self.assertEqual(public.resolve(), old)
+            self.assertEqual(public.resolve(), old.resolve())
             self.assertFalse((release / 'activated.json').exists())
 
 
