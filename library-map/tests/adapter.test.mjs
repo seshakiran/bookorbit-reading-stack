@@ -214,3 +214,79 @@ test("Permission denial and disabled sources never start a catalog lookup", asyn
   );
   assert.equal(restricted.enableDiscovery, undefined);
 });
+
+test("AI adapter sends only verified seed IDs, bounded owned candidate IDs and explicit consent", async () => {
+  const calls = [];
+  const source = createDiscoverySource(async (path, init) => {
+    calls.push([path, init]);
+    if (path === "/api/v1/library-map/status") return response({ ready: true });
+    if (path === "/api/v1/library-map/analysis")
+      return response({
+        focus: { id: 1 },
+        model: "Configured model",
+        cached: false,
+        rejectedCount: 1,
+        connections: [
+          {
+            book: {
+              id: "external:goodreads:123",
+              title: "Outside",
+              authors: ["Writer"],
+              links: [{ source: "goodreads", id: "123" }],
+            },
+            mode: "unexpected",
+            theme: "A contrasting perspective",
+            reason:
+              "A specific connection interpreted by the configured model.",
+            basis: "model-knowledge",
+            provenance: "ai-interpretation",
+          },
+        ],
+      });
+    throw Error("Unexpected request");
+  });
+  const data = await source.analyze(1, [
+    2,
+    2,
+    ...Array.from({ length: 30 }, (_, i) => i + 3),
+  ]);
+  const body = JSON.parse(calls[1][1].body);
+  assert.deepEqual(Object.keys(body).sort(), [
+    "bookId",
+    "candidateIds",
+    "consent",
+  ]);
+  assert.equal(body.consent, true);
+  assert.equal(body.candidateIds.length, 12);
+  assert.equal(data.books[0].aiConnections[0].seed, 1);
+  assert.equal(
+    data.books[0].links[0].url,
+    "https://www.goodreads.com/book/show/123",
+  );
+  assert.equal(data.rejectedCount, 1);
+});
+
+test("An absent or disabled AI server never starts a paid analysis", async () => {
+  let calls = 0;
+  const source = createDiscoverySource(async () => {
+    calls++;
+    return response({ ready: false, reason: "disabled" });
+  });
+  await assert.rejects(source.analyze(1, []), /Enable Library Map/);
+  assert.equal(calls, 1);
+});
+
+test("A verified external seed remains usable for AI when the ordinary recommendation shelf fails", async () => {
+  const source = createDiscoverySource(async (path) => {
+    if (path === "/api/v1/discover/status")
+      return response({ enabled: true, sources: ["goodreads"] });
+    if (path.startsWith("/api/v1/metadata-fetch/lookup?"))
+      return response(candidate);
+    return { ok: false, status: 403 };
+  });
+  await source.enableDiscovery();
+  const data = await source.load("external:goodreads:123");
+  assert.equal(data.focus.id, "external:goodreads:123");
+  assert.equal(data.books.length, 1);
+  assert.match(data.notice, /still request AI/);
+});

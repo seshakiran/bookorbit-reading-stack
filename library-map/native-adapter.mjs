@@ -297,10 +297,114 @@ export function createDiscoverySource(request, { allowExternal = true } = {}) {
         throw new Error(
           "The catalog could not verify this book. Search by title again.",
         );
+      try {
+        return {
+          focus,
+          books: [focus, ...(await suggestions(focus, signal))],
+          label: this.label,
+        };
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        return {
+          focus,
+          books: [focus],
+          label: this.label,
+          notice:
+            "The catalog verified this book but could not supply recommendations. You can still request AI analysis explicitly.",
+        };
+      }
+    },
+    async analyze(id, candidateIds = [], signal) {
+      if (!bookId(id)) throw new Error("Choose a verified book first.");
+      const statusResponse = await request("/api/v1/library-map/status", {
+        signal: AbortSignal.any([
+          signal ?? new AbortController().signal,
+          AbortSignal.timeout(20000),
+        ]),
+      });
+      if (statusResponse.status === 404)
+        throw new Error("The AI analysis server update is not installed yet.");
+      if (!statusResponse.ok)
+        throw new Error("Your account cannot access Library Map AI analysis.");
+      const status = await statusResponse.json();
+      if (!status.ready)
+        throw new Error(
+          {
+            disabled: "Enable Library Map under BookOrbit AI settings first.",
+            "no-model": "Choose a model for BookOrbit's Fast AI slot.",
+            "catalog-disabled":
+              "Enable an external catalog in BookOrbit Discover settings.",
+          }[status.reason] ?? "AI analysis is unavailable.",
+        );
+      const seed =
+        typeof bookId(id) === "number"
+          ? { bookId: bookId(id) }
+          : (() => {
+              const [, source, providerId] = String(id).split(":");
+              return { source, providerId };
+            })();
+      const response = await request("/api/v1/library-map/analysis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...seed,
+          candidateIds: [
+            ...new Set(
+              candidateIds.map(bookId).filter((id) => typeof id === "number"),
+            ),
+          ].slice(0, 12),
+          consent: true,
+        }),
+        signal: AbortSignal.any([
+          signal ?? new AbortController().signal,
+          AbortSignal.timeout(100000),
+        ]),
+      });
+      if (!response.ok) {
+        let data;
+        try {
+          data = await response.json();
+        } catch {}
+        const code = data?.errorCode;
+        throw new Error(
+          response.status === 429 || code === "LIBRARY_MAP_READER_CAP"
+            ? "Your AI allowance or request limit has been reached. Try later or check AI settings."
+            : code?.includes("BUDGET")
+              ? "BookOrbit's AI spending limit has been reached."
+              : response.status === 409
+                ? "Another analysis is already running. Please wait."
+                : "AI analysis could not finish. Check the configured provider and retry.",
+        );
+      }
+      const data = await response.json();
+      if (
+        bookId(data.focus?.id) !== bookId(id) ||
+        !Array.isArray(data.connections)
+      )
+        throw new Error("The analysis did not match the selected book.");
+      const books = data.connections.slice(0, 12).flatMap((relation) => {
+        if (relation.provenance !== "ai-interpretation") return [];
+        const book = normalizeBook({
+          ...relation.book,
+          aiConnections: [
+            {
+              seed: bookId(id),
+              mode: relation.mode,
+              theme: relation.theme,
+              reason: relation.reason,
+              basis: relation.basis,
+            },
+          ],
+        });
+        if (!book || !book.aiConnections.length) return [];
+        if (book.origin === "external") remember(book);
+        return [book];
+      });
       return {
-        focus,
-        books: [focus, ...(await suggestions(focus, signal))],
-        label: this.label,
+        books,
+        model: String(data.model ?? "Configured model").slice(0, 200),
+        cached: data.cached === true,
+        rejectedCount: Number(data.rejectedCount) || 0,
       };
     },
     canSave(book) {

@@ -1,0 +1,139 @@
+--- a/server/src/modules/ai/ai-client.types.ts
++++ b/server/src/modules/ai/ai-client.types.ts
+@@ -53,6 +53,8 @@
+   use?: AiSlotChoice;
+   /** The reader the request is for, recorded in the ledger for per-reader caps. */
+   userId?: number;
++  /** Keep interactive analysis from changing shared job health or waking paused work. */
++  preserveJobState?: boolean;
+ }
+ 
+ export interface AiUsage {
+--- a/server/src/modules/ai/ai-client.service.ts
++++ b/server/src/modules/ai/ai-client.service.ts
+@@ -143,7 +143,7 @@
+   }
+ 
+   async complete(request: AiRequest, options: AiCompleteOptions = {}): Promise<AiResult> {
+-    const run = await this.prepare(request, options, false);
++    const run = await this.prepare(request, options, request.preserveJobState === true);
+     try {
+       for (let number = 1; number <= MAX_ATTEMPTS; number++) {
+         const step = await this.attempt(run, number);
+@@ -185,7 +185,7 @@
+       request.use ??
+       (request.jobId ? await this.bridge.jobSlotChoice(request.jobId, request.slot) : null) ??
+       (await this.resolveSlot(request.slot, settings));
+-    const connection = (await this.connections.resolve(choice.connectionId)) as ResolvedAiConnection & { id: number };
++    const connection = (await (request.preserveJobState ? this.connections.resolve(choice.connectionId, { preserveHealth: true }) : this.connections.resolve(choice.connectionId))) as ResolvedAiConnection & { id: number };
+     const target = aiProviderTarget(connection);
+     const quotaWait = (await this.quota.find(connection.id, choice.model)) !== null;
+     return {
+@@ -225,7 +225,7 @@
+ 
+   private async *streamAttempt(run: Run, number: number, options: AiStreamOptions): AsyncGenerator<AiStreamEvent, Step, undefined> {
+     const { request, choice, connection, adapter } = run;
+-    await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run) });
++    await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run), preserveJobState: request.preserveJobState });
+ 
+     const httpRequest = adapter.buildRequest(run.target, {
+       model: choice.model,
+@@ -391,7 +391,7 @@
+ 
+   private async attempt(run: Run, number: number): Promise<Step> {
+     const { request, choice, connection, adapter } = run;
+-    await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run) });
++    await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run), preserveJobState: request.preserveJobState });
+ 
+     const httpRequest = adapter.buildRequest(run.target, {
+       model: choice.model,
+@@ -605,7 +605,7 @@
+    * unstated one only for work in the background, since two quick tries for one reader say little.
+    */
+   private async quotaRefused(run: Run, resetAfterSeconds: number | null, message: string, details: AiErrorDetails): Promise<never> {
+-    if (resetAfterSeconds !== null || !run.interactive) {
++    if (!run.request.preserveJobState && (resetAfterSeconds !== null || !run.interactive)) {
+       try {
+         const wait = await this.quota.record(run.connection.id, run.choice.model, { resetAfterSeconds, message: message || null });
+         details = { ...details, quotaUntil: wait.until.toISOString() };
+@@ -710,7 +710,7 @@
+         `[ai-client] [ledger] feature=${sanitizeLogValue(request.feature)} outcome=${outcome} - Could not record usage: ${sanitizeLogValue(err instanceof Error ? err.message : String(err))}`,
+       );
+     }
+-    if (run.quotaWait && ANSWERED.has(outcome)) {
++    if (!run.request.preserveJobState && run.quotaWait && ANSWERED.has(outcome)) {
+       run.quotaWait = false;
+       await this.quota
+         .clear(connection.id, choice.model)
+@@ -727,6 +727,7 @@
+   }
+ 
+   private async markFailing(run: Run, failure: AiFailureCode, reason: string): Promise<void> {
++    if (run.request.preserveJobState) return;
+     this.logger.warn(
+       `[ai-client] [connection] host=${sanitizeLogValue(run.host)} connection=${run.connection.id} code=${failure} - ${sanitizeLogValue(reason)}`,
+     );
+@@ -735,6 +736,7 @@
+ 
+   /** Marks the slot failing, unless the slot already moved to another model, connection or effort. */
+   private async markSlotFailing(run: Run, code: AiFailureCode, reason: string): Promise<void> {
++    if (run.request.preserveJobState) return;
+     const { choice } = run;
+     const current = (await this.settings.slots())[choice.slot];
+     const sameEffort = code !== 'effort-rejected' || current.effort === choice.effort;
+@@ -745,6 +747,7 @@
+   }
+ 
+   private async clearSlotHealth(run: Run): Promise<void> {
++    if (run.request.preserveJobState) return;
+     const health = run.settings.slotHealth[run.choice.slot];
+     if (!health || health.model !== run.choice.model) return;
+     await this.settings.setSlotHealth(run.choice.slot, null);
+--- a/server/src/modules/ai/ai-connection.service.ts
++++ b/server/src/modules/ai/ai-connection.service.ts
+@@ -218,20 +218,20 @@
+    * Everything a request through this connection needs. A key that no longer decrypts marks the
+    * connection failing and throws `provider-auth`, so jobs pause for the admin instead of failing.
+    */
+-  async resolve(id: number): Promise<ResolvedAiConnection> {
++  async resolve(id: number, options: { preserveHealth?: boolean } = {}): Promise<ResolvedAiConnection> {
+     const row = await this.repo.findById(id);
+     if (!row) throw new AiError('slot-empty', 'The connection this slot used no longer exists', { connectionId: id });
+-    return this.resolveRow(row);
+-  }
+-
+-  async resolveRow(row: AiConnectionRow): Promise<ResolvedAiConnection> {
++    return this.resolveRow(row, options);
++  }
++
++  async resolveRow(row: AiConnectionRow, options: { preserveHealth?: boolean } = {}): Promise<ResolvedAiConnection> {
+     if (!isAiApiType(row.apiType)) {
+       throw new AiError('provider-auth', UNSUPPORTED_REASON, { connectionId: row.id, failure: 'unsupported-api-type' });
+     }
+     const key = row.keyEncrypted ? this.secrets.decrypt(row.keyEncrypted) : null;
+     const headers = this.secrets.openHeaders(row.headersEncrypted);
+     if ((row.keyEncrypted && key === null) || headers === null) {
+-      await this.markFailing(row.id, 'key-unreadable', KEY_UNREADABLE_REASON);
++      if (!options.preserveHealth) await this.markFailing(row.id, 'key-unreadable', KEY_UNREADABLE_REASON);
+       throw new AiError('provider-auth', KEY_UNREADABLE_REASON, { connectionId: row.id, failure: 'key-unreadable' });
+     }
+     return {
+--- a/server/src/modules/ai/ai-budget.service.ts
++++ b/server/src/modules/ai/ai-budget.service.ts
+@@ -26,6 +26,7 @@
+ }
+ 
+ export interface AiRequestCost {
++  preserveJobState?: boolean;
+   feature: string;
+   jobId?: string;
+   /** What the request costs at most, or null when its slot has no prices. */
+@@ -73,7 +74,7 @@
+     if (scopes.length === 0) return;
+ 
+     const month = aiMonthKey(new Date());
+-    const others = (await this.liveReservations(this.store)).filter((reservation) => reservation.jobId !== request.jobId);
++    const others = (await (request.preserveJobState ? this.store.activeReservations() : this.liveReservations(this.store))).filter((reservation) => reservation.jobId !== request.jobId);
+     const held = await this.outstanding(this.store, others);
+ 
+     for (const scope of scopes) {

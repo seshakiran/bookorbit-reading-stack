@@ -44,3 +44,5 @@ studio/config.json
 library-map/local-*.json
 library-map/*catalogue.json
 .library-map-backups/
+
+library-map/test-harness/node_modules/

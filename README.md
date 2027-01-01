@@ -508,5 +508,4 @@ Built around the work of the BookOrbit, Audiobookshelf, BookBridge, KOReader, St
 
 The [expanded Library Map preview](docs/LIBRARY_MAP.md#expanded-discovery-preview-not-deployed)
 adds opt-in outside-book discovery and prepares a KOReader Related books list.
-It is separate from the initial deployed website build. AI connection analysis
-is specified as a follow-up and is not implemented in this preview.
+It is separate from the initial deployed website build. AI analysis is now implemented in source through the configured model, spending controls and catalog verification; it is not yet activated in production.

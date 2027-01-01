@@ -1,10 +1,19 @@
 # BookOrbit reader 2.7.1-kindlefetch
 
+## AI Library Map analysis: implemented, not activated
+
+- Add a reader-scoped AI endpoint using BookOrbit's configured Fast slot, existing budgets/ledger and per-reader limits.
+- Analyze verified candidates, verify additional proposed titles, and label semantic reasons as AI interpretations in Closest/Unexpected views.
+- Exclude progress, annotations, pairing and book contents from model input; require explicit consent and normal permissions.
+- Add source guards, Nest HTTP/service tests and repeatable CI checks. Prepare matching KOReader AI list support.
+- Leave production, the disconnected e-reader and parked jobs unchanged; no live paid model call was made.
+
+
 ## Expanded Library Map preview, not deployed
 
 - Add opt-in external title/author search through configured BookOrbit catalogs, external seed navigation, explained recommendations and explicit Discover saving.
 - Remove generic-only graph connections and the native alphabetical default seed.
-- Keep catalog recommendations separate from specific metadata matches; AI inference remains unimplemented.
+- Keep catalog recommendations separate from specific metadata matches; AI analysis is now implemented as a separate backend feature; see the current AI implementation notes.
 - Prepare a guarded KOReader Related books companion patch for Kindle Fetch 0.10.3.
 - Preserve the currently deployed build and physical e-reader; review the preview before installation.
 

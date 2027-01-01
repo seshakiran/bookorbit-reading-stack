@@ -87,6 +87,7 @@ test("Normalization never retains or mutates progress, annotations, paths or pai
       "origin",
       "links",
       "recommendations",
+      "aiConnections",
       "saved",
       "title",
       "authors",
@@ -185,4 +186,41 @@ test("Catalog recommendations are directional, source labeled and never invented
   assert.equal(buildMap(rows, 1, { scope: "owned" }).total, 0);
   assert.equal(buildMap(rows, "external:goodreads:123").total, 0);
   assert.equal(normalizeBook({ id: "external:goodreads:../bad" }), null);
+});
+
+test("AI edges are directional, mode-specific interpretations and do not change metadata or reading status", () => {
+  const focus = {
+    id: 1,
+    title: "Seed",
+    authors: ["Writer"],
+    genres: ["Fiction"],
+    tags: [],
+    status: "reading",
+  };
+  const outside = {
+    id: "external:goodreads:123",
+    title: "Outside",
+    authors: ["Other"],
+    genres: [],
+    aiConnections: [
+      {
+        seed: 1,
+        mode: "unexpected",
+        theme: "A contrasting idea",
+        reason: "A specific contrasting perspective to explore.",
+        basis: "model-knowledge",
+      },
+    ],
+  };
+  const before = JSON.stringify([focus, outside]);
+  const map = buildMap([focus, outside], 1, { mode: "unexpected" });
+  assert.equal(map.results[0].evidence[0].provenance, "ai-interpretation");
+  assert.match(map.results[0].evidence[0].explanation, /^AI interpretation:/);
+  assert.equal(map.focus.status, "reading");
+  assert.equal(buildMap([focus, outside], 1, { mode: "closest" }).total, 0);
+  assert.equal(
+    buildMap([focus, outside], outside.id, { mode: "unexpected" }).total,
+    0,
+  );
+  assert.equal(JSON.stringify([focus, outside]), before);
 });

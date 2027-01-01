@@ -18,6 +18,17 @@ jobs:
         run: |
           node --test library-map/tests/*.test.mjs
           python3 scripts/test_library_map_integration.py
+      - name: Test Library Map AI API and source integration
+        env:
+          AI_PIN: d4463fbcbf0117da7fc669faf0642a3b81da0cde
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix library-map/test-harness
+          git clone --filter=blob:none --no-checkout https://github.com/bookorbit/bookorbit.git "$RUNNER_TEMP/bookorbit-ai-upstream"
+          git -C "$RUNNER_TEMP/bookorbit-ai-upstream" sparse-checkout init --cone
+          git -C "$RUNNER_TEMP/bookorbit-ai-upstream" sparse-checkout set server/src/common server/src/modules/ai server/src/modules/book server/src/modules/discover server/src/modules/metadata-fetch server/src/modules/metadata-preferences packages/types/src client/src/features/ai/lib client/src/locales
+          git -C "$RUNNER_TEMP/bookorbit-ai-upstream" fetch --depth=1 origin "$AI_PIN"
+          git -C "$RUNNER_TEMP/bookorbit-ai-upstream" checkout --detach FETCH_HEAD
+          python3 scripts/test_library_map_ai.py --source "$RUNNER_TEMP/bookorbit-ai-upstream"
       - name: Test BookOrbit reader search integration
         run: |
           sudo apt-get update && sudo apt-get install -y lua5.1

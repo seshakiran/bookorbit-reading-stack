@@ -50,6 +50,29 @@ export function normalizeBook(raw) {
     origin: typeof id === "number" ? "owned" : "external",
     saved: raw.saved === true,
     links: safeLinks(raw.links),
+    aiConnections: (Array.isArray(raw.aiConnections) ? raw.aiConnections : [])
+      .slice(0, 12)
+      .filter(
+        (r) =>
+          r &&
+          bookId(r.seed) &&
+          ["closest", "unexpected"].includes(r.mode) &&
+          typeof r.theme === "string" &&
+          typeof r.reason === "string",
+      )
+      .map((r) => ({
+        seed: bookId(r.seed),
+        mode: r.mode,
+        theme: text(r.theme, 70),
+        reason: text(r.reason, 600),
+        basis: [
+          "catalog-description",
+          "catalog-metadata",
+          "model-knowledge",
+        ].includes(r.basis)
+          ? r.basis
+          : "model-knowledge",
+      })),
     recommendations: (Array.isArray(raw.recommendations)
       ? raw.recommendations
       : []
@@ -151,6 +174,19 @@ export function relationships(a, b) {
         explanation: `${recommendation.source === "audible" ? "Audible" : "Goodreads"} lists this as related to ${a.title}. This does not establish a shared theme or influence.`,
       });
   }
+  for (const relation of b.aiConnections ?? []) {
+    if (relation.seed === a.id && relation.theme && relation.reason)
+      result.push({
+        kind: "ai",
+        label: `AI: ${relation.theme}`,
+        key: `ai:${key(relation.theme)}`,
+        weight: 6,
+        mode: relation.mode,
+        provenance: "ai-interpretation",
+        explanation: `AI interpretation: ${relation.reason}`,
+        basis: relation.basis,
+      });
+  }
   return result;
 }
 export function buildMap(raws, focusId, options = {}) {
@@ -161,7 +197,9 @@ export function buildMap(raws, focusId, options = {}) {
   const results = books
     .filter((b) => b.id !== focus.id)
     .map((book) => {
-      const evidence = relationships(focus, book);
+      const evidence = relationships(focus, book)
+        .filter((e) => e.kind !== "ai" || e.mode === mode)
+        .sort((a, b) => Number(b.kind === "ai") - Number(a.kind === "ai"));
       return {
         book,
         evidence,
@@ -172,6 +210,7 @@ export function buildMap(raws, focusId, options = {}) {
       (r) =>
         r.evidence.length &&
         (mode !== "unexpected" ||
+          r.evidence.some((e) => e.kind === "ai" && e.mode === "unexpected") ||
           (focus.genres.length > 0 &&
             r.book.genres.length > 0 &&
             !focus.genres.some((g) =>

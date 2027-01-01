@@ -252,21 +252,106 @@ existing callback still links the confirmed import to its retained local copy.
 A catalog recommendation may describe an audiobook; selecting an ebook and
 checking availability remain part of the search step.
 
-Discovery makes only GET requests. It neither refreshes login tokens nor invokes
+Catalog-only discovery makes only GET requests; AI analysis uses the explicit POST endpoint described below. It neither refreshes login tokens nor invokes
 queue retry/kick, sync, annotation or reading-progress endpoints. Expired access
 is reported to the existing account UI. The menu is hidden unless the companion
 bridge is loaded and the detail page is online. The guarded patch changes only
 the detail-menu code and backs it up before writing. It is not installed on the
 physical device, and e-ink layout/touch behavior remain unverified.
 
-### AI analysis: a separate, unimplemented stage
+### AI analysis: implemented in source, not activated
 
-This revision does not run AI analysis. BookOrbit's existing AI admin test route
-accepts a slot, not arbitrary recommendation prompts, and is not an appropriate
-reader API. A proper follow-up needs a reader-scoped server feature using the
-configured AI provider, budget limits and catalog verification. It should return
-structured connections with a reason, supporting source, confidence and an
-explicit distinction between documented relationships and suggested parallels.
-Only catalog-verified books should become graph nodes. Unsupported influence
-claims, invented quotations and generic-only similarities must be rejected.
-Private highlights and book contents should not be sent as discovery context.
+**Analyze connections with AI** now calls a reader-facing backend feature rather
+than an admin test route. It uses BookOrbit's existing `AiClient`, configured Fast
+slot, encrypted provider connection, global/feature spending controls and usage
+ledger. The new `library-map` feature is off by default and has the standard
+per-reader caps. Its settings UI explains the metadata disclosure before an
+administrator enables it. No model key reaches the browser or e-reader.
+
+The server loads the seed from an authorized library detail with read-aloud sync
+deferred, or a verified record from an enabled external catalog. It can include
+up to 12 explicitly requested local candidate IDs, filtered through the normal
+permission/content rules, and at most 20 candidates overall. Only title, author,
+subjects, series and up to 1,000 characters of catalog description go to the
+model. Reading percentages, personal notes, highlights, pairing, account details
+and book contents are excluded. Catalog text is untrusted data in the prompt.
+
+The model returns structured Closest/Unexpected connections and may propose up
+to four additional title/author pairs. It cannot supply book objects, URLs or
+documented-influence claims. Existing candidates are resolved only from the
+server's verified list. Proposed titles must match both title and author in an
+enabled catalog; only two verification searches run at once. Searches have a
+20-second deadline and bounded results. Unverified, duplicate or generic-only
+suggestions are omitted. Every accepted semantic reason remains an **AI
+interpretation**, even after a catalog verifies the book's identity. The interface
+shows whether the model had catalog metadata/descriptions or relied on model
+knowledge; this is not a calibrated confidence score or proof of the relation.
+
+The endpoint requires a signed-in session with Discover permission and explicit
+`consent: true`. API keys are blocked. One analysis per reader can run at a time;
+the HTTP route is limited to six requests per minute. Each analysis uses at most
+3,500 requested output tokens and is cancelled on disconnect or a 90-second
+deadline. Model transport retries and JSON repair follow the existing `AiClient`
+budget/ledger rules. Reader limits are checked before sending. Errors report
+safe codes, not provider secrets. Successful responses are cached in memory for
+20 minutes, at most 100 entries, separated by reader, principal scope, current
+metadata, filters and model. Access and feature settings are rechecked before a
+cached response is returned. No background job or lifecycle outbox is created. Library Map sets the internal
+`preserveJobState` option on the shared AI client. That uses interactive pacing,
+skips provider/slot health writes and quota recovery events, and counts existing
+budget reservations without cleaning them up. A successful analysis therefore
+cannot clear a pause and wake parked work. Other callers retain their existing
+behavior. The guarded `bookorbit-ai-interactive-isolation.patch` records these
+small shared-client changes, with actual adapter/JSON-validator regression tests
+covering both isolated and legacy recovery behavior.
+
+API contract:
+
+- `GET /api/v1/library-map/status`: readiness and a non-secret setup reason.
+- `POST /api/v1/library-map/analysis`: exactly one seed, either `bookId` or
+  `source` plus `providerId`; optional `candidateIds` (at most 12); required
+  `consent: true`. DTO validation rejects extra fields, including reading state.
+- Response: verified focus, up to 12 connections with book metadata, mode,
+  theme, reason, provenance and basis; rejected count, model, cache flag and
+  prompt version. Normal AI usage is written to BookOrbit's existing ledger.
+
+Prepare frontend source first, then the backend/shared-type integration in a
+clean, pinned disposable checkout, each with a new external source backup:
+
+```sh
+python3 scripts/apply_library_map.py /path/to/source --apply --backup /path/to/frontend-code-backup
+python3 scripts/apply_library_map_ai.py /path/to/source --apply --backup /path/to/ai-code-backup
+```
+
+These helpers prepare source only. The AI feature requires a backend/shared-type
+build as well as the website build. The existing frontend-only activation helper
+must not be mistaken for AI backend activation. Production deployment still
+needs a reviewed build, a fresh consistent backup, and a controlled service
+transition that preserves parked jobs. No production restart or feature setting
+has been performed for this revision. There is no database migration.
+
+The pending KOReader companion exposes **Analyze connections with AI** through
+the same backend endpoint, with an explicit metadata/usage confirmation. It shows
+a text list with reasons and modes. Owned records offer **View in BookOrbit**;
+external records offer **Find to import** through the existing confirmed import
+flow. It does not retry uploads or rotate login sessions as part of analysis.
+Physical e-reader rendering is still untested and the companion is not installed.
+
+The loopback preview's **Try AI analysis sample** demonstrates the interface
+using clearly labeled deterministic responses for Frankenstein and Walden. It
+never claims to call a live model. The native adapter calls the real server
+endpoint. Automated tests exercise the real Nest controller, permission/key
+policies, DTO validation, service orchestration with a stubbed configured model,
+verification, caching, spending failures and cancellation. No paid provider call
+or full native backend build has been made in this development run.
+
+Reproduce backend integration tests without a production database:
+
+```sh
+npm ci --ignore-scripts --prefix library-map/test-harness
+python3 scripts/test_library_map_ai.py --source /path/to/clean-pinned-upstream
+```
+
+The harness copies only reviewed upstream source trees into a disposable folder,
+applies the guarded integration, runs tests, and uses the pinned server's actual
+Prettier/ESLint rules. GitHub CI fetches the pinned source and runs the same check.

@@ -128,3 +128,22 @@ client build. The related reader patch passes Lua syntax, backup/idempotency and
 an unchanged-state sentinel check in a disposable copy. Kindle Fetch's full Lua
 checks and package build pass. No live external provider lookup, physical e-reader
 UI test, production activation, sync or parked-job replay was performed.
+
+
+AI analysis implementation supersedes the earlier unimplemented-stage note.
+The Nest integration harness passes 15 tests covering HTTP validation, permission
+and API-key policies, model orchestration, title/author verification, metadata
+minimization, per-reader limits, safe provider errors, cache separation,
+cancellation and concurrency. It also checks guarded source preparation,
+backups/idempotency, unknown-edit refusal, and the pinned server's formatting and
+ESLint rules. The configured model is stubbed in tests; no live provider request
+or full production backend build has been performed. The standalone AI response
+sample is explicitly labeled. Reader AI calls and owned-book routing are covered
+by the Kindle Fetch regression suite; physical e-ink UI remains unverified.
+
+Shared-client job isolation is also tested through the actual AI provider adapter
+and JSON validator, with HTTP responses supplied by a test double: isolated
+success retains quota/slot pauses, isolated authentication failure does not mark
+the shared connection failing, isolated quota refusal does not record a shared
+pause, and ordinary callers retain prior recovery behavior. These tests write
+only fake usage rows and make no external network calls.
