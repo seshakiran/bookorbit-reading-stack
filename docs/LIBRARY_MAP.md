@@ -1,8 +1,9 @@
-# Library Map preview
+# Library Map
 
 Library Map adds an original, metadata-based graph across books in your library.
 It is separate from BookOrbit's existing within-book Constellations feature.
-This is a review build. No production deployment or reader update is included.
+The original native installation now runs this optional frontend. The standalone
+preview remains available for demonstrations. No reader update is part of Library Map.
 
 ## Try it
 
@@ -76,12 +77,63 @@ status updates, uploads, sync jobs or lifecycle endpoints. Normalization discard
 percentages, annotations, file paths, pairing and other private runtime fields.
 
 The renderer is shared with the standalone preview through an isolated shadow
-root. Its styling is a prototype rather than a conversion to upstream Tailwind
-theme tokens. Interface copy is currently English; the sidebar has an English
-fallback label. Native build, upstream style/lint alignment, theme integration
-and authenticated end-to-end checks must precede production deployment. The
-helper never builds, restarts services, changes version pins or deploys anything.
-The existing Mac mini remains unchanged during review.
+root. Its original styling remains separate from upstream Tailwind theme tokens.
+Interface copy is currently English; the sidebar has an English fallback label.
+The source-integration helper above only prepares source: it never builds,
+restarts services, changes version pins or deploys anything. Full upstream theme
+and localization integration remain future work.
+
+## Frontend-only native deployment
+
+The original native installation was deployed on January 1, 2027 using feature
+revision `64059fbb15c1002757253a2a1f43596afd2f7b7f`, with the backend still pinned
+to BookOrbit 3.14.0. The complete client was built from a copy of the installed
+source, preserving its existing local frontend and shared-type changes. The
+backend and KOReader plugin were not rebuilt or replaced.
+
+`scripts/deploy_library_map.py` supports the reviewed native layout where
+`server/public` is a symlink. It separates preparation from activation:
+
+```sh
+python3 scripts/deploy_library_map.py prepare --native /path/to/native --release /path/to/native/releases/library-map-version --backup /path/to/native/backups/private-backup
+python3 scripts/deploy_library_map.py activate --native /path/to/native --release /path/to/native/releases/library-map-version --backup /path/to/native/backups/private-backup
+```
+
+Preparation requires a prior private archive from `native/backup.py`, plus a
+`database-backup.json` record in the supplied backup directory containing the
+archive's absolute `file` path and `sha256`. It verifies the archive includes the
+BookOrbit database dump, backs up the current web assets, copies installed source
+into the new release, applies the guarded integration, and runs formatting,
+targeted ESLint, the complete client type check and Vite production build. It
+reuses installed dependencies and retains old hashed assets for open tabs.
+
+Activation verifies the prepared asset hashes and current static link. It then
+atomically replaces only `server/public` with a link to the prepared release.
+The old client build is retained. The helper compares deterministic hashes of
+reading/job table rows before and after activation, verifies backend/reader code
+and configuration hashes, and requires the same listening backend PID. It runs
+no service restart, migration, sync or job API. A failed activation check restores
+the previous static link and leaves reading data untouched.
+
+The private release record `prepared.json` stores `public_link`, `dist`, source
+and data fingerprints; `activated.json` records the completed preservation check.
+The backup directory contains `frontend-before.tar.gz` and the database archive
+record. For a code-only rollback, create a temporary symlink beside
+`server/public` using the previous `public_link` value and atomically replace
+`server/public` with it. Do not restore a database to roll back this frontend.
+A future upstream installation may replace this optional static link; keep the
+private release and backup records with the native installation.
+
+On the original installation, full client type checking, targeted lint and the
+production build passed. The native adapter successfully queried the real,
+authenticated catalog. All **38 reading/job table fingerprints** matched after
+that test, across activation and during final verification. Backend PID,
+configuration and served reader-plugin code stayed unchanged. The deployed map
+chunk returned HTTP 200 and matched its prepared hash; an unauthenticated browser
+reached the expected sign-in page. The standalone graph interactions were tested
+in a browser; a fully signed-in production browser session was not exercised.
+Private addresses, credentials, library contents and backup paths are omitted
+from this public record.
 
 ## Website, iPhone, iPad and KOReader
 

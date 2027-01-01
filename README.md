@@ -26,7 +26,7 @@ Native on Apple Silicon · Docker Compose on Linux · KOReader companion plugins
 
 ---
 
-**Library Map review preview:** explore your books with a graph, Closest and Unexpected views. [Run the preview and review integration notes](docs/LIBRARY_MAP.md). This optional frontend feature has not been deployed.
+**Library Map:** explore your books with a graph, Closest and Unexpected views. [Preview, native integration and verified deployment notes](docs/LIBRARY_MAP.md). The optional frontend is deployed on the original native installation.
 
 Bring an ebook library, audiobook server, and reading integrations together. Run native services on a Mac Mini without a Linux VM, or host the stack on a Linux server with persistent storage and HTTPS.
 

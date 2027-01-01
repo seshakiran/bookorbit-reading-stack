@@ -90,7 +90,7 @@ Manual LocalSend/file-manager transfer remains documented, but reducing its fric
 - [x] Bounded candidates, permission-filtered native queries and no reading-state writes.
 - [x] Search, status filters, keyboard-accessible nodes and list alternative.
 - [x] Standalone preview and guarded native source integration package.
-- [ ] Native production build and authenticated acceptance review before deployment.
+- [x] Native production build, authenticated catalog acceptance and static deployment with preservation checks.
 - [ ] KOReader companion list (future work; web map only in this build).
 
 See [Library Map design and integration](LIBRARY_MAP.md).

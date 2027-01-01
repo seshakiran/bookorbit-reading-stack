@@ -99,3 +99,21 @@ wrapper passed an isolated `vue-tsc` check with the actual Vue/Router packages
 and a typed stub matching the reviewed BookOrbit API helper. This is not a full
 BookOrbit production build or live authenticated end-to-end result. No device or
 production reading state was changed. See [Library Map](LIBRARY_MAP.md).
+
+### Native Library Map deployment, January 1, 2027
+
+Feature revision `64059fbb15c1002757253a2a1f43596afd2f7b7f` passed the full installed
+client type check, targeted ESLint and Vite production build in a separate release
+directory. The real authenticated catalog adapter passed its search/load/graph
+checks. The native database and settings archive plus old website assets were
+backed up before activation. The static-directory symlink was switched without
+restarting the backend. All 38 reading/job table row fingerprints matched before
+and after the catalog test and activation, and again in final verification.
+Backend PID, backend distribution, served KOReader plugin and private configuration
+hashes were preserved. No migration or sync/job endpoint was invoked. The deployed
+map asset matched its build hash and contained both connection modes. A browser
+on another Mac reached the production sign-in page; a signed-in production UI
+session was not tested. Existing standalone browser checks remain the interaction
+verification. Deployment guard tests also cover automatic website rollback on a
+reading-state mismatch without editing reading data. Private addresses, account
+data, book contents and backup paths are excluded from this public record.

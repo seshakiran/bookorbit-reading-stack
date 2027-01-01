@@ -1,10 +1,10 @@
 # BookOrbit reader 2.7.1-kindlefetch
 
-## Library Map preview (unreleased)
+## Library Map (optional frontend)
 
 - Add an original, bounded book/author/topic graph with Closest and Unexpected views, search, status filters and an accessible list alternative.
 - Include a read-only native website adapter and hash-guarded source integration helper, plus tests and an isolated demo preview.
-- No database migration, production deployment, reader installation or reading-state changes. See [Library Map](docs/LIBRARY_MAP.md).
+- Deploy the original native frontend through an atomic static-link switch after a private database/assets backup, full client type check, targeted lint and production build. All 38 reading/job table fingerprints, backend PID, reader code and configuration stayed unchanged. No backend restart, migration, reader installation or job replay. See [Library Map](docs/LIBRARY_MAP.md).
 
 The shorter version label fits the server’s 20-character sync limit. Home combines local reading days with account history, including days waiting for upload. A gap still breaks a streak.
 
