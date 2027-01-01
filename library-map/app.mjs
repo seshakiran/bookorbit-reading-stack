@@ -1,16 +1,60 @@
 import { mountLibraryMap } from "./widget.mjs";
 import { demoBooks } from "./demo-catalog.mjs";
-import { searchBooks } from "./core.mjs";
+import { searchBooks, normalizeBook } from "./core.mjs";
+const sampleOwned = demoBooks.filter(
+  (book) => !["Walden", "The Metamorphosis"].includes(book.title),
+);
+const externalBooks = [
+  {
+    ...demoBooks.find((b) => b.title === "Walden"),
+    id: "external:goodreads:16902",
+    title: "Walden",
+    authors: ["Henry David Thoreau"],
+    genres: ["Nature writing"],
+    tags: ["Nature", "Isolation"],
+    links: [{ source: "goodreads", id: "16902" }],
+    status: "external",
+  },
+  {
+    ...demoBooks.find((b) => b.title === "The Metamorphosis"),
+    id: "external:goodreads:485894",
+    title: "The Metamorphosis",
+    authors: ["Franz Kafka"],
+    genres: ["Modernist fiction"],
+    tags: ["Identity", "Isolation", "Responsibility"],
+    links: [{ source: "goodreads", id: "485894" }],
+    status: "external",
+  },
+].map(normalizeBook);
+let beyond = false;
 const source = {
-  label: "Demonstration library · curated sample metadata",
+  label:
+    "Demonstration library · curated sample metadata · no live catalog or AI",
+  async enableDiscovery() {
+    beyond = true;
+  },
+  disableDiscovery() {
+    beyond = false;
+  },
   async search(q) {
-    return searchBooks(demoBooks, q);
+    return searchBooks(
+      beyond ? [...sampleOwned, ...externalBooks] : demoBooks,
+      q,
+    );
   },
   async load(id) {
-    const focus = demoBooks.find((b) => b.id === id);
+    const books = beyond ? [...sampleOwned, ...externalBooks] : sampleOwned;
+    const focus = books.find((b) => b.id === id);
     if (!focus)
       throw new Error("Choose a book from the demonstration library.");
-    return { focus, books: demoBooks, label: this.label };
+    return {
+      focus,
+      books,
+      label: this.label,
+      notice: beyond
+        ? "Interactive sample: outside titles and topics are curated fixtures, not live catalog search or AI output."
+        : undefined,
+    };
   },
 };
 let data = demoBooks;

@@ -1,5 +1,9 @@
 export interface MapBook {
-  id: number;
+  id: number | string;
+  origin: "owned" | "external";
+  saved: boolean;
+  links: { source: string; id: string; url: string }[];
+  recommendations: { seed: number | string; source: string }[];
   title: string;
   authors: string[];
   genres: string[];
@@ -11,27 +15,32 @@ export interface MapBook {
 export interface LibrarySource {
   label: string;
   search(query: string, signal?: AbortSignal): Promise<MapBook[]>;
+  enableDiscovery?(signal?: AbortSignal): Promise<void>;
+  disableDiscovery?(): void;
+  canSave?(book: MapBook): boolean;
+  save?(book: MapBook, signal?: AbortSignal): Promise<boolean>;
   load(
-    id: number,
+    id: number | string,
     signal?: AbortSignal,
   ): Promise<{
     focus: MapBook;
     books: MapBook[];
     limited?: boolean;
     label?: string;
+    notice?: string;
   }>;
 }
 export interface LibraryMapController {
-  select(id: number, remember?: boolean): Promise<void>;
+  select(id: number | string, remember?: boolean): Promise<void>;
   dispose(): void;
 }
 export function mountLibraryMap(
   host: HTMLElement,
   options: {
     source: LibrarySource;
-    initialId?: number;
+    initialId?: number | string;
     standalone?: boolean;
     onDetails?: (id: number) => void;
-    onFocus?: (id: number) => void;
+    onFocus?: (id: number | string) => void;
   },
 ): LibraryMapController;

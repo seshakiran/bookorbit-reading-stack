@@ -117,3 +117,14 @@ session was not tested. Existing standalone browser checks remain the interactio
 verification. Deployment guard tests also cover automatic website rollback on a
 reading-state mismatch without editing reading data. Private addresses, account
 data, book contents and backup paths are excluded from this public record.
+
+
+Expanded Library Map preview: 16 Node tests pass, including opt-in sources,
+external seed contracts, explicit Saved writes, permission denial, source-link
+validation, generic-edge suppression and loopback HTTP restrictions. Seven
+source/deployment integration tests pass. The Vue wrapper passes an isolated
+strict type check using API/permission type stubs; this is not a complete native
+client build. The related reader patch passes Lua syntax, backup/idempotency and
+an unchanged-state sentinel check in a disposable copy. Kindle Fetch's full Lua
+checks and package build pass. No live external provider lookup, physical e-reader
+UI test, production activation, sync or parked-job replay was performed.

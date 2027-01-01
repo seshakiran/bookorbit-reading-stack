@@ -3,7 +3,7 @@
 Library Map adds an original, metadata-based graph across books in your library.
 It is separate from BookOrbit's existing within-book Constellations feature.
 The original native installation now runs this optional frontend. The standalone
-preview remains available for demonstrations. No reader update is part of Library Map.
+preview remains available for demonstrations. The expanded preview includes an optional reader companion; it is not installed.
 
 ## Try it
 
@@ -33,7 +33,7 @@ not a sync service or complete-library recommendation engine.
 ## Connection rules and limits
 
 - Closest ranks exact shared series (10), author (8), topic/tag (5) and genre (2).
-  Broad labels such as Fiction and Science fiction have weight 0.35.
+  Broad labels such as General, Fiction and Science fiction are ignored in the expanded preview. The deployed initial revision gave some broad labels weight 0.35.
 - Unexpected requires a shared, specific topic/tag and no shared author, series
   or genre. It is an explainable cross-genre view, not a random selection or an
   AI claim about books' contents. Missing tags can yield an empty view.
@@ -70,8 +70,9 @@ the paths listed in `created-files.txt` to undo it, then rebuild separately.
 
 The wrapper injects BookOrbit's existing authenticated `api` helper. Auth refresh,
 accessible libraries and account content filters remain controlled by the server.
-No new credentials or public API are introduced. Only GET book details with
-`deferReadAloudSync=true` and POST `/api/v1/books/query` are allowed by the adapter.
+No new credentials or public API are introduced. In library-only mode, the adapter uses GET book details with
+`deferReadAloudSync=true` and POST `/api/v1/books/query`. Expanded external
+discovery adds the existing routes described below.
 That POST performs a catalog SELECT. The map never calls progress, annotations,
 status updates, uploads, sync jobs or lifecycle endpoints. Normalization discards
 percentages, annotations, file paths, pairing and other private runtime fields.
@@ -185,3 +186,87 @@ aborts. HTTP tests cover static-file restrictions, loopback Host checks and no
 write routes. The integration test requires a local reviewed source checkout,
 passed with `--source`, for an additional real-source apply/idempotency check.
 Production sync and physical KOReader behavior are outside these preview tests.
+
+## Expanded discovery preview: not deployed
+
+The next revision addresses the misleading `1776` example: `General`, `Fiction`,
+`Science fiction`, `History`, `United States`, and other broad labels no longer create graph edges. The
+native route starts with a search prompt rather than selecting the first
+alphabetical title. A connection is not an instruction to read books in order.
+
+Select **Explore beyond my library**, then search a title or author and press
+**Search catalogs** or Enter. The native adapter checks `/discover/status` and
+uses only the enabled Audible/Goodreads sources, through BookOrbit's existing
+metadata-search SSE route. The reader must have `DiscoverExternal` permission.
+Typing alone does not contact external catalogs. Selecting a seed while external
+discovery is enabled asks those sources for recommendations. Disabled or denied
+discovery leaves the local library usable. Catalog/provider caches can be updated
+by those existing server services; reading state and job queues are not used.
+
+Each result explains whether it shares specific metadata or is recommended by a
+named catalog. Source links are rebuilt from validated provider IDs. Closest can
+show both evidence types. Unexpected requires a specific shared topic, known
+genres on both books, and no shared author, series or genre; a provider-only
+recommendation never qualifies. Sparse external metadata can leave Unexpected
+empty. No relation is inferred from a book title or generated without evidence.
+
+External records have provider-qualified IDs and a catalog-record label. Their
+ownership is unverified when found through metadata search. Similar titles are
+not merged into local editions, and progress is never transferred between them.
+**In my library** filters local records. **Saved in this map** filters saved
+recommendations in the loaded neighborhood, not the complete Discover Saved list.
+A recommendation carrying the server's work key can be saved explicitly through
+`PUT /discover/saved`; this changes only Discover's Saved list. Searches and map
+navigation never call that write route. Other external seeds can be viewed in
+the source catalog. Exploring the map never starts an import or download.
+
+The adapter caps stream consumption at 1 MB and 20 search records, recommendation
+responses at 24 records, and keeps at most 180 external records in memory.
+External requests time out after 20 seconds. Library queries retain their earlier
+bounds. Only the existing source configuration is used; no provider is enabled,
+credential created or API key exposed by the client.
+
+The loopback preview demonstrates this interaction using clearly labeled curated
+outside-book fixtures. It does not contact the production API or catalog sites.
+The native adapter is tested against the reviewed BookOrbit API contracts but
+live discovery integration and a full production client build of this expanded
+revision have not yet been exercised. The previously deployed revision remains
+unchanged. The preparation helper accepts the exact previous payload hashes as
+an upgrade base, while still rejecting unknown local modifications.
+
+### KOReader companion
+
+The interactive graph is a website feature. Kindle Fetch 0.10.3 and
+`patches/bookorbit-related-books.patch` prepare a simple **Related books** entry
+in the BookOrbit 2.7.2 book-detail menu. Prepare a disposable plugin copy with:
+
+```sh
+python3 scripts/apply_related_books.py /path/to/bookorbit.koplugin --backup /path/to/new-code-backup
+```
+
+It uses Kindle Fetch's existing native BookOrbit sign-in, not the KOReader sync
+key. After confirming an external lookup, the reader gets up to 24 catalog
+recommendations, can inspect the reason/source, then choose **Find to import**.
+That passes the selected title into the existing search/import/open flow. The
+existing callback still links the confirmed import to its retained local copy.
+A catalog recommendation may describe an audiobook; selecting an ebook and
+checking availability remain part of the search step.
+
+Discovery makes only GET requests. It neither refreshes login tokens nor invokes
+queue retry/kick, sync, annotation or reading-progress endpoints. Expired access
+is reported to the existing account UI. The menu is hidden unless the companion
+bridge is loaded and the detail page is online. The guarded patch changes only
+the detail-menu code and backs it up before writing. It is not installed on the
+physical device, and e-ink layout/touch behavior remain unverified.
+
+### AI analysis: a separate, unimplemented stage
+
+This revision does not run AI analysis. BookOrbit's existing AI admin test route
+accepts a slot, not arbitrary recommendation prompts, and is not an appropriate
+reader API. A proper follow-up needs a reader-scoped server feature using the
+configured AI provider, budget limits and catalog verification. It should return
+structured connections with a reason, supporting source, confidence and an
+explicit distinction between documented relationships and suggested parallels.
+Only catalog-verified books should become graph nodes. Unsupported influence
+claims, invented quotations and generic-only similarities must be rejected.
+Private highlights and book contents should not be sent as discovery context.

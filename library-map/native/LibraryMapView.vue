@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { Permission } from "@bookorbit/types";
+import { usePermissions } from "@/features/auth/composables/usePermissions";
 import { api, onAuthRecovered } from "@/lib/api";
-import { createBookOrbitSource } from "./native-adapter.mjs";
+import { createDiscoverySource } from "./native-adapter.mjs";
 import { mountLibraryMap, type LibraryMapController } from "./widget.mjs";
 
+const { hasPermission } = usePermissions();
 const host = ref<HTMLElement | null>(null);
 const route = useRoute();
 const router = useRouter();
-let focusedId: number | undefined;
+let focusedId: number | string | undefined;
 let controller: LibraryMapController | undefined;
 let stopRecovery: (() => void) | undefined;
 
@@ -21,8 +24,9 @@ function showDetails(id: number): void {
   void router.push({ name: "book-detail", params: { bookId: id } });
 }
 
-function focusBook(id: number): void {
+function focusBook(id: number | string): void {
   focusedId = id;
+  if (typeof id === "string") return;
   if (queryBook() !== id)
     void router.replace({ query: { ...route.query, book: String(id) } });
 }
@@ -31,7 +35,9 @@ function mount(): void {
   controller?.dispose();
   if (!host.value) return;
   controller = mountLibraryMap(host.value, {
-    source: createBookOrbitSource(api),
+    source: createDiscoverySource(api, {
+      allowExternal: hasPermission(Permission.DiscoverExternal),
+    }),
     initialId: queryBook(),
     onDetails: showDetails,
     onFocus: focusBook,

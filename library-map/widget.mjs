@@ -1,4 +1,10 @@
-import { buildMap, layoutGraph, statusGroup, normalizeBook } from "./core.mjs";
+import {
+  buildMap,
+  layoutGraph,
+  statusGroup,
+  normalizeBook,
+  bookId,
+} from "./core.mjs";
 import { styles } from "./styles.mjs";
 const esc = (value) =>
   String(value ?? "").replace(
@@ -25,9 +31,13 @@ const icon = (name, size = 16) => {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? paths.spark}</svg>`;
 };
 const statusText = (b) =>
-  ({ reading: "Reading", read: "Finished", unread: "Unread" })[
-    statusGroup(b.status)
-  ];
+  b.origin === "external"
+    ? b.saved
+      ? "Saved"
+      : "Catalog record"
+    : { reading: "Reading", read: "Finished", unread: "Unread" }[
+        statusGroup(b.status)
+      ];
 const firstAuthor = (b) => b.authors.join(", ") || "Unknown author";
 function stars() {
   return Array.from(
@@ -37,7 +47,7 @@ function stars() {
   ).join("");
 }
 function cover(book, small = false) {
-  return `<div class="${small ? "small-cover" : "mini-cover"}" aria-hidden="true">${small ? esc(book.title[0]) : `<small>${esc(firstAuthor(book))}</small><div class="cover-rule"></div><strong>${esc(book.title)}</strong><div class="cover-rule"></div><small>BOOKORBIT LIBRARY</small>`}</div>`;
+  return `<div class="${small ? "small-cover" : "mini-cover"}" aria-hidden="true">${small ? esc(book.title[0]) : `<small>${esc(firstAuthor(book))}</small><div class="cover-rule"></div><strong>${esc(book.title)}</strong><div class="cover-rule"></div><small>${book.origin === "external" ? "EXTERNAL CATALOG" : "BOOKORBIT LIBRARY"}</small>`}</div>`;
 }
 export function mountLibraryMap(
   element,
@@ -46,6 +56,9 @@ export function mountLibraryMap(
   if (!element || !source) throw new Error("A library source is required.");
   const root = element.shadowRoot ?? element.attachShadow({ mode: "open" });
   const state = {
+    discovery: false,
+    scope: "all",
+    notice: "",
     mode: "closest",
     status: "all",
     hub: null,
@@ -61,6 +74,7 @@ export function mountLibraryMap(
     controller,
     sequence = 0,
     searchSequence = 0,
+    searchController,
     timer,
     drag,
     modalBook,
@@ -73,7 +87,7 @@ export function mountLibraryMap(
     const { hubs, nodes } = layoutGraph(map),
       focus = map.focus;
     if (!nodes.length)
-      return `<div class="empty"><div>${icon("spark", 32)}<h2>No connections in this view</h2><p>${state.mode === "unexpected" ? "Unexpected connections need a shared topic across different genres. Try another book or switch to Closest." : "Try another filter or a book with author, genre or topic metadata."}</p></div></div>`;
+      return `<div class="empty"><div>${icon("spark", 32)}<h2>No connections in this view</h2><p>${state.mode === "unexpected" ? "Unexpected connections need a shared topic across different genres. Try another book or switch to Closest." : "No specific shared metadata was found. Broad labels such as General and Fiction are ignored. Search for another book or explore external catalogs."}</p></div></div>`;
     const lines =
       hubs
         .map(
@@ -96,7 +110,7 @@ export function mountLibraryMap(
     const bookNodes = nodes
       .map(
         (n) =>
-          `<g class="book-node" role="button" tabindex="0" data-book="${n.book.id}" aria-label="Explore ${esc(n.book.title)}" transform="translate(${n.x},${n.y})"><title>${esc(n.book.title + " · " + firstAuthor(n.book) + " · " + n.evidence.map((e) => e.label).join(", "))}</title><circle r="22" fill="transparent"/><circle class="book-dot" r="${statusGroup(n.book.status) === "reading" ? 6 : 4}" fill="${statusGroup(n.book.status) === "read" ? "#78947c" : "#e4dfbf"}"/><text class="book-title" x="${n.side < 0 ? -65 : 65}" text-anchor="${n.side < 0 ? "start" : "end"}" y="23">${esc(short(n.book.title, 29))}</text><text class="book-author" x="${n.side < 0 ? -65 : 65}" text-anchor="${n.side < 0 ? "start" : "end"}" y="39">${esc(short(firstAuthor(n.book), 27))}</text></g>`,
+          `<g class="book-node" role="button" tabindex="0" data-book="${esc(n.book.id)}" aria-label="Explore ${esc(n.book.title)}" transform="translate(${n.x},${n.y})"><title>${esc(n.book.title + " · " + firstAuthor(n.book) + " · " + n.evidence.map((e) => e.label).join(", "))}</title><circle r="22" fill="transparent"/><circle class="book-dot" r="${statusGroup(n.book.status) === "reading" ? 6 : 4}" fill="${statusGroup(n.book.status) === "read" ? "#78947c" : "#e4dfbf"}"/><text class="book-title" x="${n.side < 0 ? -65 : 65}" text-anchor="${n.side < 0 ? "start" : "end"}" y="23">${esc(short(n.book.title, 29))}</text><text class="book-author" x="${n.side < 0 ? -65 : 65}" text-anchor="${n.side < 0 ? "start" : "end"}" y="39">${esc(short(firstAuthor(n.book), 27))}</text></g>`,
       )
       .join("");
     const words = focus.title.split(" ");
@@ -114,7 +128,7 @@ export function mountLibraryMap(
       .map((s, i) => `<tspan x="63" dy="${i ? 22 : 0}">${esc(s)}</tspan>`)
       .join(
         "",
-      )}</text><text x="63" y="154" text-anchor="middle" fill="#c7c098" font-size="6" letter-spacing="2">YOUR LIBRARY</text><rect x="23" y="192" width="80" height="23" rx="11" fill="#354b3b" stroke="#7a916c" stroke-width=".5"/><circle cx="37" cy="203" r="3" fill="#dfbf8b"/><text x="68" y="207" fill="#cbd4b8" text-anchor="middle" font-size="10">${statusText(focus)}</text></g>`;
+      )}</text><text x="63" y="154" text-anchor="middle" fill="#c7c098" font-size="6" letter-spacing="2">${focus.origin === "external" ? "EXTERNAL CATALOG" : "YOUR LIBRARY"}</text><rect x="23" y="192" width="80" height="23" rx="11" fill="#354b3b" stroke="#7a916c" stroke-width=".5"/><circle cx="37" cy="203" r="3" fill="#dfbf8b"/><text x="68" y="207" fill="#cbd4b8" text-anchor="middle" font-size="10">${statusText(focus)}</text></g>`;
     return `<svg class="graph" viewBox="0 0 1200 700" role="group" aria-label="Book connections graph. Choose a book to recenter or a topic to filter."><g class="camera" transform="translate(${state.camera.x},${state.camera.y}) translate(600,350) scale(${state.camera.z}) translate(-600,-350)">${stars()}${lines}${hubNodes}${bookNodes}${seed}</g></svg>`;
   }
   function render() {
@@ -124,8 +138,7 @@ export function mountLibraryMap(
     if (state.error) {
       body = `<section class="error" role="alert"><h2>We couldn’t load your library</h2><p>${esc(state.error)}</p><button class="details-btn" data-action="retry">Try again</button></section>`;
     } else if (!state.dataset) {
-      body =
-        '<div class="error" role="status">Finding connections in your library…</div>';
+      body = `<section class="error"><h2>Which book would you like to explore?</h2><p>Search by title or author above. Choose a starting book to see related books and the reason for each connection.</p><p>External catalogs include books you do not own. No book is downloaded by exploring the map.</p></section>`;
     } else {
       const map = buildMap(state.dataset.books, state.dataset.focus.id, state),
         focus = map.focus;
@@ -133,6 +146,7 @@ export function mountLibraryMap(
       body = `<div class="toolbar"><div class="modes" role="group" aria-label="Connection mode"><button class="mode ${state.mode === "closest" ? "selected" : ""}" data-mode="closest" data-focus="closest" aria-pressed="${state.mode === "closest"}">${icon("map", 14)}Closest</button><button class="mode ${state.mode === "unexpected" ? "selected" : ""}" data-mode="unexpected" data-focus="unexpected" aria-pressed="${state.mode === "unexpected"}">${icon("spark", 14)}Unexpected</button></div><div class="filter-row" role="group" aria-label="Reading status">${[
         ["all", "All"],
         ["unread", "Unread"],
+        ["external", "Outside"],
         ["reading", "Reading"],
         ["read", "Finished"],
       ]
@@ -143,36 +157,41 @@ export function mountLibraryMap(
         .join(
           "",
         )}${state.hub ? '<button class="clear-hub" data-action="clear-hub">Clear topic ×</button>' : ""}</div></div>
-   <div class="workspace ${state.loading ? "loading" : ""}" aria-busy="${state.loading}"><section class="map-card" aria-label="Library relationship map"><div class="map-top"><div><div class="map-caption">${state.mode === "closest" ? "FOLLOW THE FAMILIAR" : "FIND A DIFFERENT PERSPECTIVE"}</div><div class="map-title">${state.mode === "closest" ? "Every book leads somewhere." : "A connection you might have missed."}</div></div><button class="back" data-action="back" ${state.history.length ? "" : "disabled"}>${icon("arrow", 13)}Back</button></div>${graph(map)}<div class="graph-bottom"><span class="legend"><i class="dot reading"></i>Reading</span><span class="legend"><i class="dot"></i>Unread</span><span class="legend"><i class="dot read"></i>Finished</span><span class="legend-note">Select a book or topic to explore</span><div class="graph-actions"><button class="icon-btn" data-action="zoom-out" aria-label="Zoom out">−</button><button class="icon-btn" data-action="reset" aria-label="Reset graph view">⊙</button><button class="icon-btn" data-action="zoom-in" aria-label="Zoom in">+</button></div></div></section>
-   <aside class="details"><section class="focus-card"><div class="section-label">YOUR STARTING POINT</div>${cover(focus)}<h2>${esc(focus.title)}</h2><p class="author">${esc(firstAuthor(focus))}${focus.year ? " · " + esc(focus.year) : ""}</p><span class="status-badge"><i class="dot reading"></i>${statusText(focus)}</span><p class="description">${state.mode === "closest" ? "Explore the authors, themes and ideas this book shares with the rest of your library." : "Follow a shared topic into a different genre. Every connection has a reason."}</p><div class="tags">${focus.genres
+   <div class="workspace ${state.loading ? "loading" : ""}" aria-busy="${state.loading}"><section class="map-card" aria-label="Library relationship map"><div class="map-top"><div><div class="map-caption">${state.mode === "closest" ? "FOLLOW THE FAMILIAR" : "FIND A DIFFERENT PERSPECTIVE"}</div><div class="map-title">${state.mode === "closest" ? "Books connected to your starting point" : "A connection you might have missed."}</div></div><button class="back" data-action="back" ${state.history.length ? "" : "disabled"}>${icon("arrow", 13)}Back</button></div>${graph(map)}<div class="graph-bottom"><span class="legend"><i class="dot reading"></i>Reading</span><span class="legend"><i class="dot"></i>Unread</span><span class="legend"><i class="dot read"></i>Finished</span><span class="legend-note">Select a book or topic to explore</span><div class="graph-actions"><button class="icon-btn" data-action="zoom-out" aria-label="Zoom out">−</button><button class="icon-btn" data-action="reset" aria-label="Reset graph view">⊙</button><button class="icon-btn" data-action="zoom-in" aria-label="Zoom in">+</button></div></div></section>
+   <aside class="details"><section class="focus-card"><div class="section-label">YOUR STARTING POINT</div>${cover(focus)}<h2>${esc(focus.title)}</h2><p class="author">${esc(firstAuthor(focus))}${focus.year ? " · " + esc(focus.year) : ""}</p><span class="status-badge"><i class="dot reading"></i>${statusText(focus)}</span><p class="description">${state.mode === "closest" ? "Closest shows specific shared metadata and separately labeled catalog recommendations. A line is a relationship, not a reading order." : "Follow a shared topic into a different genre. Every connection has a reason."}</p><div class="tags">${focus.genres
      .slice(0, 3)
      .map((g) => `<span class="tag">${esc(g)}</span>`)
      .join(
        "",
-     )}</div><button class="details-btn" data-action="details">View book details ↗</button></section><section class="insight"><div class="section-label">${state.mode === "closest" ? "A GOOD PLACE TO START" : "TAKE THE SCENIC ROUTE"}</div><div class="insight-title">${state.mode === "closest" ? "Something familiar. Something new." : "Different shelves. Shared ideas."}</div><p>${state.mode === "closest" ? "Start with a connection you know, then let the next book surprise you." : "These books share a topic, without sharing an author, series or genre."}</p></section></aside></div>
+     )}</div><button class="details-btn" data-action="details">${focus.origin === "external" ? "View catalog record" : "View book details"} ↗</button>${source.canSave?.(focus) ? `<button class="details-btn" data-action="save" ${focus.saved ? "disabled" : ""}>${focus.saved ? "Saved in Discover" : "Save in Discover"}</button>` : ""}${focus.links.map((link) => `<a class="catalog-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(link.source)}</a>`).join("")}</section><section class="insight"><div class="section-label">${state.mode === "closest" ? "A GOOD PLACE TO START" : "TAKE THE SCENIC ROUTE"}</div><div class="insight-title">${state.mode === "closest" ? "Something familiar. Something new." : "Different shelves. Shared ideas."}</div><p>${state.mode === "closest" ? "Shared labels are metadata evidence. Catalog recommendations mean the source suggests the book, without establishing a theme or influence." : "These books share a topic, without sharing an author, series or genre."}</p></section></aside></div>
    ${state.dataset.limited ? '<div class="banner">Showing a bounded set of related titles. Search for a book to explore a different neighborhood.</div>' : ""}
    <section class="list-panel" aria-label="Connected books"><div class="list-heading"><h2>${state.mode === "closest" ? "Your next chapter" : "Unexpected connections"} <span class="sub">${map.total ? "· " + map.total + " connections" : ""}</span></h2><button class="view-toggle" data-action="reader" aria-pressed="${state.reader}">${icon(state.reader ? "map" : "list", 12)} ${state.reader ? "Graph view" : "List view"}</button></div><div class="connection-grid">${
      map.results
        .map(
          (r) =>
-           `<button class="connection" data-book="${r.book.id}" aria-label="Explore ${esc(r.book.title)}">${cover(r.book, true)}<span style="min-width:0"><strong>${esc(r.book.title)}</strong><small>${esc(firstAuthor(r.book))}</small><small class="reason">${esc(
+           `<button class="connection" data-book="${esc(r.book.id)}" aria-label="Explore ${esc(r.book.title)}">${cover(r.book, true)}<span style="min-width:0"><strong>${esc(r.book.title)}</strong><small>${esc(firstAuthor(r.book))}</small><small class="origin">${r.book.origin === "external" ? (r.book.saved ? "Saved · external catalog" : "External catalog record") : "In your library"}</small><small class="reason">${esc(
              r.evidence
                .slice(0, 2)
-               .map((e) =>
-                 e.kind === "author"
-                   ? "Same author"
-                   : e.kind === "series"
-                     ? "Same series"
-                     : e.label,
-               )
-               .join(" · "),
+               .map((e) => e.explanation ?? e.label)
+               .join(" "),
            )}</small></span></button>`,
        )
        .join("") ||
      '<p class="sub">No books match this view. Try All or another starting point.</p>'
-   }</div></section><div class="bottom-note"><span>${visible} books on the graph · Connections explained by your library metadata</span><span>${esc(state.dataset.label ?? source.label ?? "Library")}</span></div>`;
+   }</div></section><div class="bottom-note"><span>${visible} books on the graph · Specific metadata matches and source recommendations · No AI-generated claims</span><span>${esc(state.dataset.label ?? source.label ?? "Library")}</span></div>`;
     }
-    root.innerHTML = `<style>${styles}</style><div class="shell ${state.reader ? "reader" : ""}">${standalone ? sidebar() : ""}<main class="content"><div class="breadcrumb"><span>Library</span><span>›</span><span>Explore</span><span>›</span><span>Library Map</span>${standalone ? '<span class="preview-label">Working preview</span>' : ""}</div><header class="heading"><div><div class="eyebrow">FOLLOW YOUR CURIOSITY</div><h1>Library Map<span style="color:#9aaa8f">.</span></h1><p class="sub">Discover the threads between the books on your shelves.</p></div><div class="search-wrap"><span class="search-icon">${icon("search", 16)}</span><input class="search" type="search" aria-label="Find a book, author or topic" placeholder="Find a book, author or topic" value="${esc(state.query)}" autocomplete="off"/><div class="search-results" aria-label="Search results"></div></div></header><div class="sr" role="status" aria-live="polite">${state.dataset ? esc(state.dataset.focus.title) + " · " + state.mode + " connections" : ""}</div>${body}</main></div>`;
+    root.innerHTML = `<style>${styles}</style><div class="shell ${state.reader ? "reader" : ""}">${standalone ? sidebar() : ""}<main class="content"><div class="breadcrumb"><span>Library</span><span>›</span><span>Explore</span><span>›</span><span>Library Map</span>${standalone ? '<span class="preview-label">Working preview</span>' : ""}</div><header class="heading"><div><div class="eyebrow">FOLLOW YOUR CURIOSITY</div><h1>Library Map<span style="color:#9aaa8f">.</span></h1><p class="sub">Start with a book. Discover what connects to it, inside and beyond your library.</p></div><div class="search-wrap"><span class="search-icon">${icon("search", 16)}</span><input class="search" type="search" aria-label="Find a book, author or topic" placeholder="Search a book title or author" value="${esc(state.query)}" autocomplete="off"/><button class="search-submit" data-action="search">Search${state.discovery ? " catalogs" : " library"}</button><div class="search-results" aria-label="Search results"></div></div></header><div class="discovery-controls">${source.enableDiscovery ? `<button class="details-btn" data-action="discovery" aria-pressed="${state.discovery}">${state.discovery ? "External discovery enabled · Turn off" : "Explore beyond my library"}</button>` : ""}<p class="sub">${state.discovery ? "Search sends the title to your enabled BookOrbit catalog sources when you press Search or Enter. Suggestions may be ebooks or audiobooks. No automatic downloads." : "Library-only until you choose external discovery. Generic labels do not count as connections."}</p><div class="filter-row" aria-label="Book location">${[
+      ["all", "All books"],
+      ["owned", "In my library"],
+      ["saved", "Saved in this map"],
+    ]
+      .map(
+        ([k, label]) =>
+          `<button class="filter ${state.scope === k ? "selected" : ""}" data-scope="${k}" aria-pressed="${state.scope === k}">${label}</button>`,
+      )
+      .join(
+        "",
+      )}</div>${state.notice || state.dataset?.notice ? `<p class="banner" role="status">${esc(state.notice || state.dataset.notice)}</p>` : ""}</div><div class="sr" role="status" aria-live="polite">${state.dataset ? esc(state.dataset.focus.title) + " · " + state.mode + " connections" : ""}</div>${body}</main></div>`;
     if (saved)
       root
         .querySelector(`[data-focus="${saved}"]`)
@@ -187,8 +206,8 @@ export function mountLibraryMap(
     render();
     try {
       const data =
-        cache.get(Number(id)) ??
-        (await source.load(Number(id), controller.signal));
+        cache.get(bookId(id)) ??
+        (await source.load(bookId(id), controller.signal));
       if (disposed || n !== sequence) return;
       if (!normalizeBook(data.focus) || !Array.isArray(data.books))
         throw new Error("This book is not available.");
@@ -220,19 +239,23 @@ export function mountLibraryMap(
     const q = state.query;
     const box = root.querySelector(".search-results");
     try {
-      const found = await source.search(q);
+      searchController?.abort();
+      searchController = new AbortController();
+      box.textContent = "Searching…";
+      const found = await source.search(q, searchController.signal);
       if (disposed || n !== searchSequence || q !== state.query) return;
       box.innerHTML = found.length
         ? found
             .map(
               (b) =>
-                `<button class="search-result" data-book="${Number(b.id)}"><strong>${esc(b.title)}</strong><small>${esc(firstAuthor(b))}</small></button>`,
+                `<button class="search-result" data-book="${esc(b.id)}"><strong>${esc(b.title)}</strong><small>${esc(firstAuthor(b))} · ${b.origin === "external" ? "Catalog record; ownership unverified" : "In your library"}</small></button>`,
             )
             .join("")
         : '<div class="search-result">No matching books. Try another title or author.</div>';
     } catch {
       if (box && !disposed && n === searchSequence && q === state.query)
-        box.textContent = "Could not search your library. Please retry.";
+        box.textContent =
+          "Search could not finish. Try your library or retry later.";
     }
   }
   function modal(book) {
@@ -240,7 +263,7 @@ export function mountLibraryMap(
     previousFocus = root.activeElement;
     const overlay = document.createElement("div");
     overlay.className = "modal-backdrop";
-    overlay.innerHTML = `<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title"><h2 id="book-dialog-title">${esc(book.title)}</h2><p>${esc(firstAuthor(book))}</p><p>${esc(book.genres.join(" · "))}</p><div class="tags">${book.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div><p>${esc(statusText(book))} · Demonstration metadata</p><button data-action="close-dialog">Close details</button></section>`;
+    overlay.innerHTML = `<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title"><h2 id="book-dialog-title">${esc(book.title)}</h2><p>${esc(firstAuthor(book))}</p><p>${esc(book.genres.join(" · "))}</p><div class="tags">${book.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div><p>${esc(statusText(book))} · ${book.origin === "external" ? "External catalog metadata" : "Library metadata"}</p>${book.links.map((link) => `<a class="catalog-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(link.source)} catalog record ↗</a>`).join("")}<button data-action="close-dialog">Close details</button></section>`;
     root.append(overlay);
     overlay.querySelector("button").focus();
   }
@@ -261,11 +284,16 @@ export function mountLibraryMap(
     const t = event.target.closest?.("button,[data-book],[data-hub]");
     if (!t) return;
     if (t.dataset.book) {
-      select(Number(t.dataset.book));
+      select(bookId(t.dataset.book));
       return;
     }
     if (t.dataset.hub) {
       state.hub = state.hub === t.dataset.hub ? null : t.dataset.hub;
+      render();
+      return;
+    }
+    if (t.dataset.scope) {
+      state.scope = t.dataset.scope;
       render();
       return;
     }
@@ -281,6 +309,18 @@ export function mountLibraryMap(
       return;
     }
     const action = t.dataset.action;
+    if (action === "search") {
+      search();
+      return;
+    }
+    if (action === "discovery") {
+      void toggleDiscovery();
+      return;
+    }
+    if (action === "save") {
+      void saveFocus();
+      return;
+    }
     if (action === "back" && state.history.length) {
       select(state.history.pop(), false);
       return;
@@ -301,7 +341,8 @@ export function mountLibraryMap(
       return;
     }
     if (action === "details") {
-      if (onDetails) onDetails(state.dataset.focus.id);
+      if (onDetails && state.dataset.focus.origin !== "external")
+        onDetails(state.dataset.focus.id);
       else modal(state.dataset.focus);
       return;
     }
@@ -322,6 +363,11 @@ export function mountLibraryMap(
     }
   }
   function keydown(event) {
+    if (event.key === "Enter" && event.target.matches?.(".search")) {
+      event.preventDefault();
+      search();
+      return;
+    }
     if (event.key === "Escape") {
       closeModal();
       root.querySelector(".search-results")?.replaceChildren();
@@ -344,10 +390,10 @@ export function mountLibraryMap(
     if (!event.target.matches(".search")) return;
     state.query = event.target.value;
     clearTimeout(timer);
-    timer = setTimeout(search, 180);
+    if (!state.discovery) timer = setTimeout(search, 180);
   }
   function focus(event) {
-    if (event.target.matches(".search")) search();
+    if (event.target.matches(".search") && !state.discovery) search();
   }
   function pointerDown(event) {
     if (
@@ -382,12 +428,54 @@ export function mountLibraryMap(
   root.addEventListener("pointermove", pointerMove);
   root.addEventListener("pointerup", pointerUp);
   root.addEventListener("pointercancel", pointerUp);
+  async function toggleDiscovery() {
+    controller?.abort();
+    searchController?.abort();
+    sequence++;
+    searchSequence++;
+    clearTimeout(timer);
+    state.notice = "";
+    try {
+      if (!state.discovery) {
+        if (!source.enableDiscovery)
+          throw new Error(
+            "External discovery is not available for this source.",
+          );
+        await source.enableDiscovery();
+        if (disposed) return;
+        state.discovery = true;
+      } else {
+        source.disableDiscovery?.();
+        state.discovery = false;
+        if (state.dataset?.focus.origin === "external") state.dataset = null;
+      }
+      cache.clear();
+      state.history = [];
+      if (state.dataset) await select(state.dataset.focus.id, false);
+    } catch (error) {
+      state.notice = error.message;
+    }
+    state.loading = false;
+    render();
+  }
+  async function saveFocus() {
+    const dataset = state.dataset;
+    try {
+      await source.save(dataset.focus);
+      if (disposed || dataset !== state.dataset) return;
+      dataset.focus.saved = true;
+      state.notice = "Saved in BookOrbit Discover. Reading state is unchanged.";
+    } catch (error) {
+      if (!disposed) state.notice = error.message;
+    }
+    render();
+  }
   async function start() {
     try {
-      const first = initialId ?? (await source.search(""))[0]?.id;
+      const first = initialId;
       if (disposed) return;
       if (!first) {
-        state.error = "Your library has no books to explore yet.";
+        state.error = null;
         state.loading = false;
         render();
         return;
@@ -408,6 +496,7 @@ export function mountLibraryMap(
       disposed = true;
       sequence++;
       controller?.abort();
+      searchController?.abort();
       clearTimeout(timer);
       for (const [type, fn] of [
         ["click", click],

@@ -20,6 +20,8 @@ REVIEWED = {
 PAYLOAD = ['core.mjs', 'styles.mjs', 'widget.mjs', 'widget.d.mts', 'native-adapter.mjs', 'native-adapter.d.mts']
 
 
+PREVIOUS_PAYLOAD = {'core.mjs': '9f9d0ced9bb66e2fefd769041a0128295caa64675899dc6202a85ac837346611', 'styles.mjs': '6a9335e8ce78d1c49fd8c47834a807741d5a7a93ae522d4bf62847b8c9f0dd30', 'widget.mjs': 'f96e7d847ca25e4fc6bc56e6c5ff07dcb784a800bf4aa343b22902a37699bc45', 'widget.d.mts': 'fe6f3831e37ebac35bfa32b3ff62f96c17ce7fc78215beeb38f08a62e54eaaec', 'native-adapter.mjs': '97b0768b87a8b2647090893b9b53e6bfcd857617654e3b41bdf107a8077a2352', 'native-adapter.d.mts': '48cb3b80fd460b765b660ca681241fcf0425aa0cbe111eee40bb7930675def74', 'LibraryMapView.vue': '61ecbfe550cde033b7faaf6ee8dc047bd89e864ef89f7aa9209d07f0c13fad80'}
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -94,7 +96,7 @@ def plan(source):
         target = f'client/src/features/library-map/{name}'
         path = safe_path(source, target)
         data = payload.read_bytes()
-        if path.exists() and (not path.is_file() or path.read_bytes() != data):
+        if path.exists() and (not path.is_file() or (path.read_bytes() != data and digest(path.read_bytes()) != PREVIOUS_PAYLOAD.get(name))):
             raise SystemExit(f'Existing Library Map source differs: {target}')
         outputs[target] = data
     return outputs

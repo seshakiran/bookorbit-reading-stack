@@ -35,13 +35,13 @@ test("Closest ranks exact series and author evidence above a broad genre", () =>
   const map = buildMap(rows, 1);
   assert.deepEqual(
     map.results.map((r) => r.book.id),
-    [2, 4, 3],
+    [2, 4],
   );
   assert.deepEqual(
     map.results[0].evidence.map((e) => e.kind),
     ["author", "series"],
   );
-  assert.equal(map.results[2].score, 0.35);
+  assert.ok(!map.results.some((r) => r.book.id === 3));
   assert.deepEqual(buildMap(rows.slice().reverse(), 1), map);
 });
 
@@ -84,6 +84,10 @@ test("Normalization never retains or mutates progress, annotations, paths or pai
     Object.keys(normal).sort(),
     [
       "id",
+      "origin",
+      "links",
+      "recommendations",
+      "saved",
       "title",
       "authors",
       "genres",
@@ -149,4 +153,36 @@ test("Demo supports explained Closest and cross-genre Unexpected views", () => {
         ["author", "series", "genre"].includes(e.kind),
       ),
     );
+});
+
+test("Generic labels cannot make unrelated books point to 1776", () => {
+  const rows = [
+    book(1, { title: "1776", genres: ["General", "History"] }),
+    book(2, { title: "Unrelated science fiction", genres: ["General"] }),
+  ];
+  assert.equal(buildMap(rows, 1).total, 0);
+});
+
+test("Catalog recommendations are directional, source labeled and never invented Unexpected links", () => {
+  const rows = [
+    book(1),
+    {
+      id: "external:goodreads:123",
+      title: "Outside",
+      recommendations: [{ seed: 1, source: "goodreads" }],
+      links: [{ source: "goodreads", id: "123", url: "javascript:bad" }],
+    },
+  ];
+  const map = buildMap(rows, 1);
+  assert.equal(map.results[0].book.origin, "external");
+  assert.equal(map.results[0].evidence[0].provenance, "catalog");
+  assert.match(map.results[0].evidence[0].explanation, /does not establish/);
+  assert.equal(
+    map.results[0].book.links[0].url,
+    "https://www.goodreads.com/book/show/123",
+  );
+  assert.equal(buildMap(rows, 1, { mode: "unexpected" }).total, 0);
+  assert.equal(buildMap(rows, 1, { scope: "owned" }).total, 0);
+  assert.equal(buildMap(rows, "external:goodreads:123").total, 0);
+  assert.equal(normalizeBook({ id: "external:goodreads:../bad" }), null);
 });

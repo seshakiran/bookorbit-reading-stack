@@ -1,6 +1,16 @@
 export const MAX_CANDIDATES = 180;
 export const MAX_VISIBLE = 12;
 const broad = new Set([
+  "general",
+  "history",
+  "science",
+  "biography",
+  "philosophy",
+  "united states",
+  "unknown",
+  "other",
+  "miscellaneous",
+  "books",
   "fiction",
   "nonfiction",
   "non-fiction",
@@ -26,24 +36,67 @@ const names = (values) => [
       .map((v) => [key(v), v]),
   ).values(),
 ];
+export const bookId = (id) => {
+  if (Number.isSafeInteger(Number(id)) && Number(id) > 0) return Number(id);
+  return /^external:(audible:[A-Z0-9]{10}|goodreads:\d{1,12})$/.test(String(id))
+    ? String(id)
+    : null;
+};
 export function normalizeBook(raw) {
-  if (!raw || !Number.isSafeInteger(Number(raw.id)) || Number(raw.id) < 1)
-    return null;
+  const id = raw && bookId(raw.id);
+  if (!id) return null;
   return {
-    id: Number(raw.id),
+    id,
+    origin: typeof id === "number" ? "owned" : "external",
+    saved: raw.saved === true,
+    links: safeLinks(raw.links),
+    recommendations: (Array.isArray(raw.recommendations)
+      ? raw.recommendations
+      : []
+    )
+      .slice(0, 4)
+      .filter(
+        (r) =>
+          r && bookId(r.seed) && ["audible", "goodreads"].includes(r.source),
+      )
+      .map((r) => ({ seed: bookId(r.seed), source: r.source })),
     title: text(raw.title) || "Untitled",
     authors: names(raw.authors),
     genres: names(raw.genres),
     tags: names(raw.tags),
     series: text(raw.series ?? raw.seriesName),
     status:
-      text(
-        typeof raw.readStatus === "object"
-          ? raw.readStatus?.status
-          : (raw.readStatus ?? raw.status),
-      ) || "unread",
+      typeof id === "string"
+        ? "external"
+        : text(
+            typeof raw.readStatus === "object"
+              ? raw.readStatus?.status
+              : (raw.readStatus ?? raw.status),
+          ) || "unread",
     year: Number(raw.year ?? raw.publishedYear) || null,
   };
+}
+export function safeLinks(links) {
+  return (Array.isArray(links) ? links : []).slice(0, 2).flatMap((link) => {
+    if (!link || typeof link !== "object") return [];
+    if (link.source === "audible" && /^[A-Z0-9]{10}$/.test(link.id))
+      return [
+        {
+          source: "audible",
+          id: link.id,
+          url: `https://www.audible.com/pd/${link.id}`,
+        },
+      ];
+    if (link.source === "goodreads" && /^\d{1,12}$/.test(link.id))
+      return [
+        {
+          source: "goodreads",
+          id: link.id,
+          url: `https://www.goodreads.com/book/show/${link.id}`,
+        },
+      ];
+    return [];
+  });
 }
 export function uniqueBooks(raws) {
   const seen = new Map();
@@ -54,6 +107,7 @@ export function uniqueBooks(raws) {
   return [...seen.values()];
 }
 export function statusGroup(status) {
+  if (status === "external") return "external";
   if (["reading", "rereading", "on_hold"].includes(status)) return "reading";
   if (["read", "finished", "skimmed"].includes(status)) return "read";
   return "unread";
@@ -67,12 +121,14 @@ export function relationships(a, b) {
   ]) {
     const other = new Set(b[field].map(key));
     for (const label of a[field])
-      if (other.has(key(label)))
+      if (other.has(key(label)) && !broad.has(key(label)))
         result.push({
           kind,
           label,
           key: `${kind}:${key(label)}`,
-          weight: broad.has(key(label)) ? 0.35 : weight,
+          weight,
+          explanation: `Shared ${kind === "tag" ? "topic" : kind}: ${label}. Metadata match, not a claim of influence.`,
+          provenance: "metadata",
         });
   }
   if (a.series && key(a.series) === key(b.series))
@@ -81,12 +137,25 @@ export function relationships(a, b) {
       label: a.series,
       key: `series:${key(a.series)}`,
       weight: 10,
+      explanation: `Same series: ${a.series}.`,
+      provenance: "metadata",
     });
+  for (const recommendation of b.recommendations ?? []) {
+    if (recommendation.seed === a.id)
+      result.push({
+        kind: "recommendation",
+        label: `${recommendation.source === "audible" ? "Audible" : "Goodreads"} recommends`,
+        key: `recommendation:${recommendation.source}`,
+        weight: 1,
+        provenance: "catalog",
+        explanation: `${recommendation.source === "audible" ? "Audible" : "Goodreads"} lists this as related to ${a.title}. This does not establish a shared theme or influence.`,
+      });
+  }
   return result;
 }
 export function buildMap(raws, focusId, options = {}) {
   const books = uniqueBooks(raws),
-    focus = books.find((b) => b.id === Number(focusId));
+    focus = books.find((b) => b.id === bookId(focusId));
   if (!focus) throw new Error("This book is not available in this library.");
   const mode = options.mode === "unexpected" ? "unexpected" : "closest";
   const results = books
@@ -103,21 +172,37 @@ export function buildMap(raws, focusId, options = {}) {
       (r) =>
         r.evidence.length &&
         (mode !== "unexpected" ||
-          (!r.evidence.some((e) =>
-            ["author", "series", "genre"].includes(e.kind),
-          ) &&
+          (focus.genres.length > 0 &&
+            r.book.genres.length > 0 &&
+            !focus.genres.some((g) =>
+              r.book.genres.some((other) => key(other) === key(g)),
+            ) &&
+            !r.evidence.some((e) =>
+              ["author", "series", "genre"].includes(e.kind),
+            ) &&
             r.evidence.some((e) => e.kind === "tag" && e.weight > 0.35))),
     )
     .sort(
       (a, b) =>
         b.score - a.score ||
         a.book.title.localeCompare(b.book.title, "en") ||
-        a.book.id - b.book.id,
+        String(a.book.id).localeCompare(String(b.book.id)),
     );
-  const counts = { all: results.length, unread: 0, reading: 0, read: 0 };
+  const counts = {
+    all: results.length,
+    unread: 0,
+    reading: 0,
+    read: 0,
+    external: 0,
+  };
   for (const r of results) counts[statusGroup(r.book.status)]++;
   const filtered = results.filter(
     (r) =>
+      (!options.scope ||
+        options.scope === "all" ||
+        (options.scope === "owned"
+          ? r.book.origin === "owned"
+          : r.book.saved)) &&
       (!options.status ||
         options.status === "all" ||
         statusGroup(r.book.status) === options.status) &&

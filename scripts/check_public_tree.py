@@ -11,6 +11,7 @@ allowed = {
     '.gitattributes', 'README.md', 'RELEASE_NOTES.md', 'LICENSE', 'THIRD_PARTY.md', 'CONTRIBUTING.md', '.gitignore',
     'CHANGELOG.md', '.github/plugin_notes.py', '.github/workflows/plugin-notes.yml', '.github/workflows/validate.yml',
     'assets/audio/marvin-reading-handoff-sample.mp3',
+    'patches/bookorbit-related-books.patch', 'scripts/apply_related_books.py',
     'docs/LIBRARY_MAP.md', 'scripts/apply_library_map.py', 'scripts/deploy_library_map.py', 'scripts/test_library_map_integration.py',
     *('library-map/' + n for n in ['app.mjs', 'core.mjs', 'demo-catalog.mjs', 'native-adapter.mjs', 'native-adapter.d.mts', 'preview-server.mjs', 'styles.mjs', 'widget.mjs', 'widget.d.mts', 'native/LibraryMapView.vue', 'tests/core.test.mjs', 'tests/adapter.test.mjs', 'tests/server.test.mjs']),
     'docs/AUDIOBOOK_STUDIO.md', 'scripts/apply_studio.py',

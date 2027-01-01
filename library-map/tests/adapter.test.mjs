@@ -106,3 +106,111 @@ test("Books without metadata make no candidate queries and aborts propagate", as
   });
   await assert.rejects(aborted.load(1), { name: "AbortError" });
 });
+
+import { createDiscoverySource } from "../native-adapter.mjs";
+import { buildMap } from "../core.mjs";
+const candidate = {
+  provider: "goodreads",
+  providerId: "123",
+  title: "Outside",
+  authors: ["Other author"],
+  genres: ["History"],
+};
+const stream = (events) =>
+  new Response(
+    events.map((item) => `data: ${JSON.stringify(item)}\n\n`).join(""),
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+
+test("External search is opt-in and uses only configured sources, with no reading writes", async () => {
+  const calls = [];
+  const source = createDiscoverySource(async (path, init) => {
+    calls.push([path, init]);
+    if (path === "/api/v1/discover/status")
+      return response({ enabled: true, sources: ["goodreads"] });
+    if (path.startsWith("/api/v1/metadata-fetch/stream?")) {
+      const query = new URLSearchParams(path.split("?")[1]);
+      assert.equal(query.get("providers"), "goodreads");
+      return stream([
+        candidate,
+        { ...candidate, provider: "audible", providerId: "B012345678" },
+      ]);
+    }
+    return response({ items: [focus] });
+  });
+  assert.equal((await source.search("Outside")).length, 1);
+  assert.equal(calls.length, 1);
+  await source.enableDiscovery();
+  const books = await source.search("Outside");
+  assert.equal(books.length, 2);
+  assert.equal(books[1].id, "external:goodreads:123");
+  assert.ok(
+    calls.every(
+      ([path, init]) =>
+        !init?.method ||
+        (init.method === "POST" && path.endsWith("books/query")),
+    ),
+  );
+  source.disableDiscovery();
+  await assert.rejects(source.load(books[1].id), /Enable external/);
+});
+
+test("An external seed can recenter through the actual discovery contract and save only by explicit action", async () => {
+  const calls = [];
+  const source = createDiscoverySource(async (path, init) => {
+    calls.push([path, init]);
+    if (path === "/api/v1/discover/status")
+      return response({ enabled: true, sources: ["goodreads"] });
+    if (path.startsWith("/api/v1/metadata-fetch/lookup?"))
+      return response(candidate);
+    if (path.startsWith("/api/v1/discover/like/goodreads/123?"))
+      return response({
+        outcome: "ok",
+        suggestions: [
+          {
+            title: "Related outside",
+            authors: ["Someone"],
+            links: [{ source: "goodreads", id: "456" }],
+            workKey: "work:related",
+          },
+        ],
+      });
+    if (path.startsWith("/api/v1/discover/like/goodreads/456?"))
+      return response({ outcome: "empty", suggestions: [] });
+    if (path === "/api/v1/discover/saved") return response({});
+    throw Error(`Unexpected path ${path}`);
+  });
+  await source.enableDiscovery();
+  const data = await source.load("external:goodreads:123");
+  const map = buildMap(data.books, data.focus.id);
+  assert.equal(map.results.length, 1);
+  assert.equal(map.results[0].evidence[0].kind, "recommendation");
+  assert.equal(calls.filter(([, init]) => init?.method === "PUT").length, 0);
+  const related = await source.load("external:goodreads:456");
+  assert.ok(source.canSave(related.focus));
+  await source.save(related.focus);
+  const body = JSON.parse(calls.at(-1)[1].body);
+  assert.deepEqual(Object.keys(body).sort(), ["saved", "work", "workKey"]);
+  assert.equal(body.workKey, "work:related");
+  assert.equal(
+    body.work.links[0].url,
+    "https://www.goodreads.com/book/show/456",
+  );
+});
+
+test("Permission denial and disabled sources never start a catalog lookup", async () => {
+  let calls = 0;
+  const source = createDiscoverySource(async () => {
+    calls++;
+    return response({ enabled: false });
+  });
+  await assert.rejects(source.enableDiscovery(), /disabled/);
+  assert.equal(calls, 1);
+  const restricted = createDiscoverySource(
+    async () => {
+      throw Error("must not call");
+    },
+    { allowExternal: false },
+  );
+  assert.equal(restricted.enableDiscovery, undefined);
+});

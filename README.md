@@ -504,3 +504,9 @@ scripts/      Public-tree checks and deployment smoke tests
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [specification](docs/SPEC.md). Do not submit books, runtime data, personal plugin packages, or credentials.
 
 Built around the work of the BookOrbit, Audiobookshelf, BookBridge, KOReader, Stylus Annotations, Ink Away, PostgreSQL/pgvector, and Caddy communities. See [THIRD_PARTY.md](THIRD_PARTY.md). The MIT license here covers this repository's original deployment helpers and documentation; upstream projects retain their own licenses.
+
+
+The [expanded Library Map preview](docs/LIBRARY_MAP.md#expanded-discovery-preview-not-deployed)
+adds opt-in outside-book discovery and prepares a KOReader Related books list.
+It is separate from the initial deployed website build. AI connection analysis
+is specified as a follow-up and is not implemented in this preview.

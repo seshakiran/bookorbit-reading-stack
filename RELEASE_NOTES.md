@@ -1,5 +1,14 @@
 # BookOrbit reader 2.7.1-kindlefetch
 
+## Expanded Library Map preview, not deployed
+
+- Add opt-in external title/author search through configured BookOrbit catalogs, external seed navigation, explained recommendations and explicit Discover saving.
+- Remove generic-only graph connections and the native alphabetical default seed.
+- Keep catalog recommendations separate from specific metadata matches; AI inference remains unimplemented.
+- Prepare a guarded KOReader Related books companion patch for Kindle Fetch 0.10.3.
+- Preserve the currently deployed build and physical e-reader; review the preview before installation.
+
+
 ## Library Map (optional frontend)
 
 - Add an original, bounded book/author/topic graph with Closest and Unexpected views, search, status filters and an accessible list alternative.
