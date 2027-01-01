@@ -39,3 +39,8 @@ studio/venv/
 studio/models/
 studio/jobs/
 studio/config.json
+
+# Private Library Map preview inputs and source backups
+library-map/local-*.json
+library-map/*catalogue.json
+.library-map-backups/

@@ -83,3 +83,14 @@ Manual LocalSend/file-manager transfer remains documented, but reducing its fric
 ## Further reading
 
 - [The Ultimate Guide for EPUB & Audiobooks Self-Hosting — r/kindlejailbreak](https://www.reddit.com/r/kindlejailbreak/comments/1wt94k6/the_ultimate_guide_for_epub_audiobooks_selfhosting/) by u/Foreignwelcome2. Background on BookOrbit, BookBridge, Storyteller, Audiobookshelf, shared media storage, KOReader, and phone clients. Use it as a reference for future implementation; verify version-specific details against upstream documentation. Its Docker-oriented setup differs from this kit's native Mac installation, and Storyteller/Double Commander are not included here.
+
+## Library Map review build
+
+- [x] Working metadata graph and explained Closest/Unexpected views.
+- [x] Bounded candidates, permission-filtered native queries and no reading-state writes.
+- [x] Search, status filters, keyboard-accessible nodes and list alternative.
+- [x] Standalone preview and guarded native source integration package.
+- [ ] Native production build and authenticated acceptance review before deployment.
+- [ ] KOReader companion list (future work; web map only in this build).
+
+See [Library Map design and integration](LIBRARY_MAP.md).

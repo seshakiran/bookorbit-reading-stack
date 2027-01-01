@@ -1,5 +1,11 @@
 # BookOrbit reader 2.7.1-kindlefetch
 
+## Library Map preview (unreleased)
+
+- Add an original, bounded book/author/topic graph with Closest and Unexpected views, search, status filters and an accessible list alternative.
+- Include a read-only native website adapter and hash-guarded source integration helper, plus tests and an isolated demo preview.
+- No database migration, production deployment, reader installation or reading-state changes. See [Library Map](docs/LIBRARY_MAP.md).
+
 The shorter version label fits the server’s 20-character sync limit. Home combines local reading days with account history, including days waiting for upload. A gap still breaks a streak.
 
 Use **BookOrbit → Settings → About & updates → Check for update**, install and restart. On a connected reader, use **This book → Sync now** and check Home. Keep Reading Statistics enabled. Auto-sync can retry queued activity after reconnection.

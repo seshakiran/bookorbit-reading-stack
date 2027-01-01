@@ -87,3 +87,15 @@ SimpleUI **3.0.0** and the complete patched BookOrbit **2.0.0** plugin were inst
 The 2.6.1 reader catalog again supports the optional Kindle Fetch search/import bridge. The local build advertises 2.6.2-local-kindlefetch so an installed 2.6.1 reader detects an update. The guarded helper checks both source files and refuses unknown local changes before writing. Automated checks cover clean application, repeat application, the already-restored catalog with its old version, and modified-main rejection. Existing callback checks cover library/scoped/recent search, capability detection, error handling, and linking the imported local copy before opening.
 
 Lua 5.1 syntax and the actual updater's version comparison were checked locally. The generated archive was read back and verified against the repaired files. The saved credentials used for a live authenticated update check returned HTTP 401; no account credentials were changed. This does not establish physical-device installation or live Z-Library search. Those checks remain pending.
+
+## Library Map review preview
+
+The standalone graph was exercised in the browser for Closest, Unexpected and
+book recentering. Pure Node tests cover relationship evidence, bounds, private
+field removal, adapter contracts and preview HTTP restrictions. Python tests
+cover source backups, refusal of unknown source, symlink refusal, rollback and
+real pinned-source application/idempotency in a disposable directory. The Vue
+wrapper passed an isolated `vue-tsc` check with the actual Vue/Router packages
+and a typed stub matching the reviewed BookOrbit API helper. This is not a full
+BookOrbit production build or live authenticated end-to-end result. No device or
+production reading state was changed. See [Library Map](LIBRARY_MAP.md).

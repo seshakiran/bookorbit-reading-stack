@@ -11,6 +11,13 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/check_public_tree.py
       - run: python3 scripts/validate.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test Library Map preview and integration guards
+        run: |
+          node --test library-map/tests/*.test.mjs
+          python3 scripts/test_library_map_integration.py
       - name: Test BookOrbit reader search integration
         run: |
           sudo apt-get update && sudo apt-get install -y lua5.1

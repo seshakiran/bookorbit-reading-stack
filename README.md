@@ -26,6 +26,8 @@ Native on Apple Silicon · Docker Compose on Linux · KOReader companion plugins
 
 ---
 
+**Library Map review preview:** explore your books with a graph, Closest and Unexpected views. [Run the preview and review integration notes](docs/LIBRARY_MAP.md). This optional frontend feature has not been deployed.
+
 Bring an ebook library, audiobook server, and reading integrations together. Run native services on a Mac Mini without a Linux VM, or host the stack on a Linux server with persistent storage and HTTPS.
 
 This is an **independent deployment kit** for [BookOrbit](https://github.com/bookorbit/bookorbit), [Audiobookshelf](https://github.com/advplyr/audiobookshelf), and [BookBridge](https://github.com/cporcellijr/bookbridge). It is not an official distribution of those projects. Full upstream checkouts, full books, proprietary fonts, and personalized plugins are not bundled. A targeted BookOrbit source patch adds optional local audiobook creation. A short narrated demonstration excerpt is included below.
