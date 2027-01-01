@@ -92,6 +92,70 @@ class LibraryMapIntegrationTests(unittest.TestCase):
             self.assertIn('local change', wrapper.read_text())
 
 
+class LibraryMapActivationTests(unittest.TestCase):
+    def make_installation(self, base):
+        deploy_spec = importlib.util.spec_from_file_location('library_map_deploy', MODULE_PATH.with_name('deploy_library_map.py'))
+        deploy = importlib.util.module_from_spec(deploy_spec)
+        deploy_spec.loader.exec_module(deploy)
+        native = base / 'native'
+        source = native / 'sources/bookorbit'
+        (source / 'server/dist').mkdir(parents=True)
+        (source / 'server/dist/main.js').write_text('backend unchanged')
+        (source / 'koreader-plugin').mkdir()
+        (source / 'koreader-plugin/main.lua').write_text('reader unchanged')
+        (native / 'config').mkdir()
+        (native / 'config/bookorbit.json').write_text('{}')
+        old = source / 'client/dist'
+        old.mkdir(parents=True)
+        (old / 'index.html').write_text('old website')
+        public = source / 'server/public'
+        public.symlink_to(old)
+        backup = native / 'backups/test'
+        backup.mkdir(parents=True)
+        archive = backup / 'database.tar.gz'
+        import tarfile
+        import io
+        with tarfile.open(archive, 'w:gz') as bundle:
+            data = b'database backup fixture'
+            member = tarfile.TarInfo('snapshots/bookorbit.dump')
+            member.size = len(data)
+            bundle.addfile(member, io.BytesIO(data))
+        deploy.save(backup / 'database-backup.json', {'file': str(archive), 'sha256': deploy.sha(archive)})
+        release = native / 'releases/test'
+        dist = release / 'source/client/dist'
+        dist.mkdir(parents=True)
+        (dist / 'index.html').write_text('new website')
+        deploy.save(release / 'prepared.json', {'native': str(native), 'backup': str(backup), 'public_link': str(old), 'dist': str(dist), 'files': deploy.tree(dist)})
+        deploy.save(release / 'preserve-before.json', deploy.unchanged_parts(native))
+        return deploy, native, release, backup, public, old, dist
+
+    def test_static_activation_preserves_backend_and_reading_state(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch('subprocess.run') as command:
+                command.return_value.stdout = '1234'
+                deploy, native, release, backup, public, old, dist = self.make_installation(Path(temporary))
+            from contextlib import nullcontext
+            response = type('Response', (), {'status': 200, 'read': lambda self: b'new website'})()
+            with patch.object(deploy, 'listener', return_value=['1234']), patch.object(deploy, 'reading_state', return_value={'progress': {'sha256': 'same'}}), patch.object(deploy, 'urlopen', return_value=nullcontext(response)):
+                deploy.activate(native, release, backup)
+            self.assertEqual(public.resolve(), dist)
+            self.assertEqual((old / 'index.html').read_text(), 'old website')
+            self.assertTrue((release / 'activated.json').is_file())
+
+    def test_reading_difference_rolls_back_website_without_editing_reading_data(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch('subprocess.run') as command:
+                command.return_value.stdout = '1234'
+                deploy, native, release, backup, public, old, dist = self.make_installation(Path(temporary))
+            from contextlib import nullcontext
+            response = type('Response', (), {'status': 200, 'read': lambda self: b'new website'})()
+            with patch.object(deploy, 'listener', return_value=['1234']), patch.object(deploy, 'reading_state', side_effect=[{'progress': 'before'}, {'progress': 'after'}]), patch.object(deploy, 'urlopen', return_value=nullcontext(response)):
+                with self.assertRaises(RuntimeError):
+                    deploy.activate(native, release, backup)
+            self.assertEqual(public.resolve(), old)
+            self.assertFalse((release / 'activated.json').exists())
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path)
