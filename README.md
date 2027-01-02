@@ -26,7 +26,7 @@ Native on Apple Silicon · Docker Compose on Linux · KOReader companion plugins
 
 ---
 
-**Library Map:** explore your books with a graph, Closest and Unexpected views. [Preview, native integration and verified deployment notes](docs/LIBRARY_MAP.md). The optional frontend is deployed on the original native installation.
+**Library Map:** explore books with a graph, Closest and Unexpected views, external catalog search and optional local AI analysis. [Preview, native integration and deployment notes](docs/LIBRARY_MAP.md). The website and AI backend are deployed on the native installation; the physical reader companion is deferred.
 
 Bring an ebook library, audiobook server, and reading integrations together. Run native services on a Mac Mini without a Linux VM, or host the stack on a Linux server with persistent storage and HTTPS.
 
@@ -506,6 +506,7 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [specification](docs/SPEC.
 Built around the work of the BookOrbit, Audiobookshelf, BookBridge, KOReader, Stylus Annotations, Ink Away, PostgreSQL/pgvector, and Caddy communities. See [THIRD_PARTY.md](THIRD_PARTY.md). The MIT license here covers this repository's original deployment helpers and documentation; upstream projects retain their own licenses.
 
 
-The [expanded Library Map preview](docs/LIBRARY_MAP.md#expanded-discovery-preview-not-deployed)
-adds opt-in outside-book discovery and prepares a KOReader Related books list.
-It is separate from the initial deployed website build. AI analysis is now implemented in source through the configured model, spending controls and catalog verification; it is not yet activated in production.
+The [expanded Library Map](docs/LIBRARY_MAP.md#expanded-discovery)
+adds opt-in outside-book discovery, local AI analysis through the configured model,
+spending controls and catalog verification. A KOReader Related books list is
+prepared in source; the physical e-reader update is deferred.

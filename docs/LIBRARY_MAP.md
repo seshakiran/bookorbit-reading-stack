@@ -2,8 +2,9 @@
 
 Library Map adds an original, metadata-based graph across books in your library.
 It is separate from BookOrbit's existing within-book Constellations feature.
-The original native installation now runs this optional frontend. The standalone
-preview remains available for demonstrations. The expanded preview includes an optional reader companion; it is not installed.
+The native installation now runs the expanded website and AI backend. The
+standalone preview remains available for demonstrations. The optional reader
+companion is prepared in source; it is not installed on the physical e-reader.
 
 ## Try it
 
@@ -187,9 +188,9 @@ write routes. The integration test requires a local reviewed source checkout,
 passed with `--source`, for an additional real-source apply/idempotency check.
 Production sync and physical KOReader behavior are outside these preview tests.
 
-## Expanded discovery preview: not deployed
+## Expanded discovery
 
-The next revision addresses the misleading `1776` example: `General`, `Fiction`,
+The expanded website addresses the misleading `1776` example: `General`, `Fiction`,
 `Science fiction`, `History`, `United States`, and other broad labels no longer create graph edges. The
 native route starts with a search prompt rather than selecting the first
 alphabetical title. A connection is not an instruction to read books in order.
@@ -228,10 +229,9 @@ credential created or API key exposed by the client.
 
 The loopback preview demonstrates this interaction using clearly labeled curated
 outside-book fixtures. It does not contact the production API or catalog sites.
-The native adapter is tested against the reviewed BookOrbit API contracts but
-live discovery integration and a full production client build of this expanded
-revision have not yet been exercised. The previously deployed revision remains
-unchanged. The preparation helper accepts the exact previous payload hashes as
+The native adapter is tested against the reviewed BookOrbit API contracts and
+the expanded revision has passed a full native client build. The preparation
+helper accepts the exact previous payload hashes as
 an upgrade base, while still rejecting unknown local modifications.
 
 ### KOReader companion
@@ -259,11 +259,11 @@ bridge is loaded and the detail page is online. The guarded patch changes only
 the detail-menu code and backs it up before writing. It is not installed on the
 physical device, and e-ink layout/touch behavior remain unverified.
 
-### AI analysis: implemented in source, not activated
+### AI analysis
 
 **Analyze connections with AI** now calls a reader-facing backend feature rather
 than an admin test route. It uses BookOrbit's existing `AiClient`, configured Fast
-slot, encrypted provider connection, global/feature spending controls and usage
+slot, server-held provider connection, global/feature spending controls and usage
 ledger. The new `library-map` feature is off by default and has the standard
 per-reader caps. Its settings UI explains the metadata disclosure before an
 administrator enables it. No model key reaches the browser or e-reader.
@@ -327,8 +327,51 @@ These helpers prepare source only. The AI feature requires a backend/shared-type
 build as well as the website build. The existing frontend-only activation helper
 must not be mistaken for AI backend activation. Production deployment still
 needs a reviewed build, a fresh consistent backup, and a controlled service
-transition that preserves parked jobs. No production restart or feature setting
-has been performed for this revision. There is no database migration.
+transition that preserves parked jobs. The native installation has now completed
+the shared package, full server and website builds, followed by a controlled
+BookOrbit restart. There is no database migration.
+
+The native deployment uses the existing local Ollama model, `gemma4:12b`, through
+its OpenAI-compatible endpoint. A local connection without a provider key does
+not require an encryption key; remote credentials still require the existing
+encrypted secret store. Only Library Map is enabled among the AI features.
+ReadPrelude's website panel and backend integration were removed at the owner's
+request, and its API and worker startup entries were disabled after backing up
+its database and configuration. Library Map talks directly to Ollama.
+
+Readiness requires both an enabled discovery source and its corresponding
+metadata provider. Turning on discovery alone is insufficient when the selected
+site is disabled in metadata preferences. The deployment aligns discovery with
+the already configured Goodreads metadata provider. Reader-level discovery
+acknowledgements are not changed by deployment or an analysis request.
+
+The fresh private backup includes a consistent PostgreSQL dump, settings and
+custom code. The activation check compared 57 protected tables, covering reading
+state, annotations, queues, profiles, users, pairings and active login sessions.
+Expired/revoked login-session history is subject to BookOrbit's normal cleanup;
+the active-session check excludes those rows. The served reader plugin remained
+unchanged. Private backups and deployment evidence stay outside Git.
+
+Live verification completed against `gemma4:12b`: an uncached seeded analysis
+returned eight catalog-verified external connections, four Closest and four
+Unexpected, in 38.6 seconds. Repeating the same request returned the cached result
+without another inference. The ledger recorded the successful request. An earlier
+run with reasoning effort `low` exceeded the time limit; selecting `none` for the
+local Fast slot resolved that timeout. This is a deployment setting, not a change
+to the model or to the other disabled AI features.
+
+All 38 reading/job table fingerprints matched both the fresh pre-deployment
+snapshot and the post-analysis snapshot. The final broader comparison found only
+the expected test sign-in sessions and the user's `last_login_at` and
+`last_authenticated_at` timestamps; every other user field matched the database
+backup. Queues, annotations, reader pairing and the served plugin stayed
+unchanged. ReadPrelude's listener and startup entries were confirmed absent.
+
+Refresh BookOrbit, open **Library Map**, select a book and choose **Analyze
+connections with AI**. For outside-library title searches, first select
+**Explore beyond my library**, then use **Search catalogs**. Initial analysis can
+take tens of seconds on the local model. The physical e-reader update remains
+deferred.
 
 The pending KOReader companion exposes **Analyze connections with AI** through
 the same backend endpoint, with an explicit metadata/usage confirmation. It shows
@@ -342,8 +385,9 @@ using clearly labeled deterministic responses for Frankenstein and Walden. It
 never claims to call a live model. The native adapter calls the real server
 endpoint. Automated tests exercise the real Nest controller, permission/key
 policies, DTO validation, service orchestration with a stubbed configured model,
-verification, caching, spending failures and cancellation. No paid provider call
-or full native backend build has been made in this development run.
+verification, caching, spending failures and cancellation. The full native
+backend and website builds also pass. Live inference verification is separate
+from the deterministic preview and automated model stubs.
 
 Reproduce backend integration tests without a production database:
 
