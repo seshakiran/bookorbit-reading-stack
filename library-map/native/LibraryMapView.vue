@@ -26,7 +26,14 @@ function showDetails(id: number): void {
 
 function focusBook(id: number | string): void {
   focusedId = id;
-  if (typeof id === "string") return;
+  if (typeof id === "string") {
+    if (route.query.book !== undefined) {
+      const query = { ...route.query };
+      delete query.book;
+      void router.replace({ query });
+    }
+    return;
+  }
   if (queryBook() !== id)
     void router.replace({ query: { ...route.query, book: String(id) } });
 }

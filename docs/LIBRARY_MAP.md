@@ -328,6 +328,17 @@ excluded. This saved snapshot is separate from the 20-minute inference cache.
 Selecting a different seed still opens that book instead of restoring another
 seed. A new analysis replaces the reader's previous snapshot.
 
+Clicking a suggested book in the graph, list or search results makes it the new
+center and automatically requests that book's AI connections. Verified external
+catalog books work without adding them to the library. The new center stays
+visible while analysis runs; catalog recommendations are skipped on this path
+so they do not delay AI analysis. The interface explains the metadata disclosure
+and allowance usage before selection. Back and opening the route do not trigger
+inference. Returning to an analyzed book during the visit reuses its results.
+Moving on cancels the old request and ignores stale replies; failures leave the
+selected center visible with the normal explicit analysis button for retry.
+No recursive analysis of returned suggestions or automatic downloads occur.
+
 Each suggested book, the focus card and book details offer a Goodreads action.
 Verified Goodreads records open directly with **View on Goodreads**. Books with
 no verified Goodreads ID use **Find on Goodreads**, an encoded title/author

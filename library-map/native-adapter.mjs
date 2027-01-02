@@ -321,10 +321,10 @@ export function createDiscoverySource(request, { allowExternal = true } = {}) {
       if (!enabled || !q.trim()) return owned;
       return [...owned, ...(await catalogSearch(q, signal))];
     },
-    async load(id, signal) {
+    async load(id, signal, { recommendations = true } = {}) {
       if (typeof bookId(id) === "number") {
         const local = await library.load(id, signal);
-        if (!enabled) return local;
+        if (!enabled || !recommendations) return local;
         try {
           return {
             ...local,
@@ -359,6 +359,7 @@ export function createDiscoverySource(request, { allowExternal = true } = {}) {
         throw new Error(
           "The catalog could not verify this book. Search by title again.",
         );
+      if (!recommendations) return { focus, books: [focus], label: this.label };
       try {
         return {
           focus,

@@ -93,8 +93,6 @@ export function mountLibraryMap(
   function graph(map) {
     const { hubs, nodes } = layoutGraph(map),
       focus = map.focus;
-    if (!nodes.length)
-      return `<div class="empty"><div>${icon("spark", 32)}<h2>No connections in this view</h2><p>${state.mode === "unexpected" ? "Unexpected connections need a shared topic across different genres. Try another book or switch to Closest." : "No specific shared metadata was found. Broad labels such as General and Fiction are ignored. Search for another book or explore external catalogs."}</p></div></div>`;
     const lines =
       hubs
         .map(
@@ -136,7 +134,10 @@ export function mountLibraryMap(
       .join(
         "",
       )}</text><text x="63" y="154" text-anchor="middle" fill="#c7c098" font-size="6" letter-spacing="2">${focus.origin === "external" ? "EXTERNAL CATALOG" : "YOUR LIBRARY"}</text><rect x="23" y="192" width="80" height="23" rx="11" fill="#354b3b" stroke="#7a916c" stroke-width=".5"/><circle cx="37" cy="203" r="3" fill="#dfbf8b"/><text x="68" y="207" fill="#cbd4b8" text-anchor="middle" font-size="10">${statusText(focus)}</text></g>`;
-    return `<svg class="graph" viewBox="0 0 1200 700" role="group" aria-label="Book connections graph. Choose a book to recenter or a topic to filter."><g class="camera" transform="translate(${state.camera.x},${state.camera.y}) translate(600,350) scale(${state.camera.z}) translate(-600,-350)">${stars()}${lines}${hubNodes}${bookNodes}${seed}</g></svg>`;
+    const empty = nodes.length
+      ? ""
+      : `<text x="600" y="550" text-anchor="middle" fill="#cbd4b8" font-size="16">${state.aiBusy ? "Finding and verifying this book’s connections…" : "No connections in this view. Try AI analysis or another view."}</text>`;
+    return `<svg class="graph" viewBox="0 0 1200 700" role="group" aria-label="Book connections graph. Choose a book to recenter or a topic to filter."><g class="camera" transform="translate(${state.camera.x},${state.camera.y}) translate(600,350) scale(${state.camera.z}) translate(-600,-350)">${stars()}${lines}${hubNodes}${bookNodes}${seed}${empty}</g></svg>`;
   }
   function render() {
     if (disposed) return;
@@ -195,7 +196,7 @@ export function mountLibraryMap(
      '<p class="sub">No books match this view. Try All or another starting point.</p>'
    }</div></section><div class="bottom-note"><span>${visible} books on the graph · Specific metadata matches and source recommendations · ${state.dataset.aiModel ? "AI interpretations labeled separately" : "AI has not been run"}</span><span>${esc(state.dataset.label ?? source.label ?? "Library")}</span></div>`;
     }
-    root.innerHTML = `<style>${styles}</style><div class="shell ${state.reader ? "reader" : ""}">${standalone ? sidebar() : ""}<main class="content"><div class="breadcrumb"><span>Library</span><span>›</span><span>Explore</span><span>›</span><span>Library Map</span>${standalone ? '<span class="preview-label">Working preview</span>' : ""}</div><header class="heading"><div><div class="eyebrow">FOLLOW YOUR CURIOSITY</div><h1>Library Map<span style="color:#9aaa8f">.</span></h1><p class="sub">Start with a book. Discover what connects to it, inside and beyond your library.</p></div><div class="search-wrap"><span class="search-icon">${icon("search", 16)}</span><input class="search" type="search" aria-label="Find a book, author or topic" placeholder="Search a book title or author" value="${esc(state.query)}" autocomplete="off"/><button class="search-submit" data-action="search">Search${state.discovery ? " catalogs" : " library"}</button><div class="search-results" aria-label="Search results"></div></div></header><div class="discovery-controls">${source.enableDiscovery ? `<button class="details-btn" data-action="discovery" aria-pressed="${state.discovery}">${state.discovery ? "External discovery enabled · Turn off" : "Explore beyond my library"}</button>` : ""}<p class="sub">${state.discovery ? "Search sends the title to your enabled BookOrbit catalog sources when you press Search or Enter. Suggestions may be ebooks or audiobooks. No automatic downloads." : "Library-only until you choose external discovery. Generic labels do not count as connections."}</p>${source.analyze && state.dataset ? `<button class="details-btn ai-button" data-action="analyze" ${state.aiBusy ? "disabled" : ""}>${state.aiBusy ? "Analyzing and verifying books…" : (source.analysisLabel ?? "Analyze connections with AI")}</button><p class="sub">${source.analysisLabel ? "Local interface sample only. No model or catalog is contacted and no AI allowance is used." : "This sends titles, authors, subjects and short catalog summaries to your configured AI provider and asks enabled catalog sources to verify suggestions. Uses your AI allowance. Reading progress, highlights and book files are excluded."}</p>` : ""}<div class="filter-row" aria-label="Book location">${[
+    root.innerHTML = `<style>${styles}</style><div class="shell ${state.reader ? "reader" : ""}">${standalone ? sidebar() : ""}<main class="content"><div class="breadcrumb"><span>Library</span><span>›</span><span>Explore</span><span>›</span><span>Library Map</span>${standalone ? '<span class="preview-label">Working preview</span>' : ""}</div><header class="heading"><div><div class="eyebrow">FOLLOW YOUR CURIOSITY</div><h1>Library Map<span style="color:#9aaa8f">.</span></h1><p class="sub">Start with a book. Discover what connects to it, inside and beyond your library.</p></div><div class="search-wrap"><span class="search-icon">${icon("search", 16)}</span><input class="search" type="search" aria-label="Find a book, author or topic" placeholder="Search a book title or author" value="${esc(state.query)}" autocomplete="off"/><button class="search-submit" data-action="search">Search${state.discovery ? " catalogs" : " library"}</button><div class="search-results" aria-label="Search results"></div></div></header><div class="discovery-controls">${source.analyze ? '<p class="sub">Click a book to make it the center and automatically find its AI connections, inside or beyond your library. This uses your configured AI provider and allowance; only catalog metadata is sent. Previously analyzed books reuse this visit’s results.</p>' : ""}${source.enableDiscovery ? `<button class="details-btn" data-action="discovery" aria-pressed="${state.discovery}">${state.discovery ? "External discovery enabled · Turn off" : "Explore beyond my library"}</button>` : ""}<p class="sub">${state.discovery ? "Search sends the title to your enabled BookOrbit catalog sources when you press Search or Enter. Suggestions may be ebooks or audiobooks. No automatic downloads." : "Library-only until you choose external discovery. Generic labels do not count as connections."}</p>${source.analyze && state.dataset ? `<button class="details-btn ai-button" data-action="analyze" ${state.aiBusy ? "disabled" : ""}>${state.aiBusy ? "Analyzing and verifying books…" : (source.analysisLabel ?? "Analyze connections with AI")}</button><p class="sub">${source.analysisLabel ? "Local interface sample only. No model or catalog is contacted and no AI allowance is used." : "This sends titles, authors, subjects and short catalog summaries to your configured AI provider and asks enabled catalog sources to verify suggestions. Uses your AI allowance. Reading progress, highlights and book files are excluded."}</p>` : ""}<div class="filter-row" aria-label="Book location">${[
       ["all", "All books"],
       ["owned", "In my library"],
       ["saved", "Saved in this map"],
@@ -212,19 +213,31 @@ export function mountLibraryMap(
         .querySelector(`[data-focus="${saved}"]`)
         ?.focus({ preventScroll: true });
   }
-  async function select(id, remember = true) {
+  async function select(id, remember = true, { analyze = false } = {}) {
+    if (
+      analyze &&
+      state.dataset?.focus.id === bookId(id) &&
+      (state.aiBusy || state.dataset.aiModel)
+    )
+      return;
     aiController?.abort();
+    searchController?.abort();
+    searchSequence++;
+    clearTimeout(timer);
     state.aiBusy = false;
     const n = ++sequence;
     controller?.abort();
     controller = new AbortController();
     state.loading = true;
     state.error = null;
+    state.notice = "";
     render();
     try {
       const data =
         cache.get(bookId(id)) ??
-        (await source.load(bookId(id), controller.signal));
+        (await source.load(bookId(id), controller.signal, {
+          recommendations: !analyze,
+        }));
       if (disposed || n !== sequence) return;
       if (!normalizeBook(data.focus) || !Array.isArray(data.books))
         throw new Error("This book is not available.");
@@ -239,11 +252,22 @@ export function mountLibraryMap(
       cache.set(data.focus.id, data);
       if (cache.size > 20) cache.delete(cache.keys().next().value);
       state.hub = null;
+      if (analyze) {
+        state.mode = "closest";
+        state.scope = "all";
+        state.status = "all";
+      }
       state.camera = { x: 0, y: 0, z: 1 };
       state.loading = false;
       state.query = "";
       render();
       onFocus?.(data.focus.id);
+      if (analyze && source.analyze) {
+        if (data.aiModel) {
+          state.notice = `Reusing this visit’s analysis · ${data.aiModel}. Connections are AI interpretations.`;
+          render();
+        } else await analyzeFocus();
+      }
     } catch (e) {
       if (n !== sequence || disposed || e.name === "AbortError") return;
       state.loading = false;
@@ -309,7 +333,7 @@ export function mountLibraryMap(
     const t = event.target.closest?.("button,[data-book],[data-hub]");
     if (!t) return;
     if (t.dataset.book) {
-      select(bookId(t.dataset.book));
+      void select(bookId(t.dataset.book), true, { analyze: true });
       return;
     }
     if (t.dataset.hub) {
@@ -503,7 +527,11 @@ export function mountLibraryMap(
     } catch (error) {
       if (!signal.aborted && !disposed) state.notice = error.message;
     } finally {
-      if (!disposed && dataset === state.dataset) {
+      if (
+        !disposed &&
+        signal === aiController?.signal &&
+        dataset === state.dataset
+      ) {
         state.aiBusy = false;
         render();
       }

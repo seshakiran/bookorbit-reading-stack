@@ -39,7 +39,11 @@ export interface LibrarySource {
   }>;
   canSave?(book: MapBook): boolean;
   save?(book: MapBook, signal?: AbortSignal): Promise<boolean>;
-  load(id: number | string, signal?: AbortSignal): Promise<MapDataset>;
+  load(
+    id: number | string,
+    signal?: AbortSignal,
+    options?: { recommendations?: boolean },
+  ): Promise<MapDataset>;
 }
 export interface MapDataset {
   focus: MapBook;
@@ -52,7 +56,11 @@ export interface MapDataset {
   restored?: boolean;
 }
 export interface LibraryMapController {
-  select(id: number | string, remember?: boolean): Promise<void>;
+  select(
+    id: number | string,
+    remember?: boolean,
+    options?: { analyze?: boolean },
+  ): Promise<void>;
   dispose(): void;
 }
 export function mountLibraryMap(

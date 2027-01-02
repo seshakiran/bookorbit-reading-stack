@@ -45,6 +45,20 @@ class LibraryMapIntegrationTests(unittest.TestCase):
                 ai.payload_plan(source)
             self.assertIn('private local edit', changed.read_text())
 
+    def test_saved_analysis_payload_upgrade_is_reviewed(self):
+        import subprocess
+        ai_spec = importlib.util.spec_from_file_location('saved_payload_apply', MODULE_PATH.with_name('apply_library_map_ai.py'))
+        ai = importlib.util.module_from_spec(ai_spec)
+        ai_spec.loader.exec_module(ai)
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / 'source'
+            for name, payload in ai.PAYLOAD_SOURCES.items():
+                target = source / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(subprocess.check_output(['git', 'show', '810bbb1:' + payload], cwd=ai.ROOT))
+            ai.apply(source, ai.payload_plan(source), Path(temporary) / 'backup')
+            self.assertEqual((source / 'client/src/features/library-map/widget.mjs').read_bytes(), (ai.ROOT / 'library-map/widget.mjs').read_bytes())
+
     def test_anchor_changes_are_unambiguous(self):
         route = "      {\n        path: '/book/:bookId',"
         result = integration.transform('client/src/router/index.ts', route)
