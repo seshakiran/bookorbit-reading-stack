@@ -338,6 +338,10 @@ inference. Returning to an analyzed book during the visit reuses its results.
 Moving on cancels the old request and ignores stale replies; failures leave the
 selected center visible with the normal explicit analysis button for retry.
 No recursive analysis of returned suggestions or automatic downloads occur.
+The navigation change (`014a842`) passes all 27 frontend tests and the guarded
+source integration checks. Production activation remains pending: remote desktop
+access stalled during isolated build preparation. The running website was not
+switched, and no backend restart or reading-state write was attempted.
 
 Each suggested book, the focus card and book details offer a Goodreads action.
 Verified Goodreads records open directly with **View on Goodreads**. Books with
