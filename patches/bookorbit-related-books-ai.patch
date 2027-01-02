@@ -1,0 +1,30 @@
+--- a/bookorbit_catalog_detail.lua
++++ b/bookorbit_catalog_detail.lua
+@@ -491,6 +491,9 @@
+     local items = {}
+     if not d.offline and type(require("pluginshare").kindlefetch_related) == "function" then
+         table.insert(items, { icon = "search", label = _("Related books"), action = { kind = "related-books" } })
++        if require("pluginshare").kindlefetch_related_ai_api == 1 then
++            table.insert(items, { icon = "search", label = _("Analyze connections with AI"), action = { kind = "related-books-ai" } })
++        end
+     end
+     if d.status == "read" then
+         if not d.offline then
+@@ -649,7 +652,7 @@
+     elseif kind == "series" then
+         context.detail_sheet = nil
+         return self:openDetailSeries(detail)
+-    elseif kind == "related-books" then
++    elseif kind == "related-books" or kind == "related-books-ai" then
+         context.detail_sheet = nil
+         local related = require("pluginshare").kindlefetch_related
+         if type(related) ~= "function" then
+@@ -657,7 +660,7 @@
+             return
+         end
+         local ok, opened = pcall(related, detail.id, cleanInlineText(detail.title or ""), {
+-            kind = "bookorbit", server_url = self.client.server_url,
++            kind = "bookorbit", server_url = self.client.server_url, analysis = kind == "related-books-ai",
+             on_imported = function(job) self:acceptKindleFetchImport(job) end,
+         })
+         if not ok or not opened then Toast.error(_("Could not open related books.")) end

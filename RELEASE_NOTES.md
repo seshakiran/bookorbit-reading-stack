@@ -1,5 +1,31 @@
 # BookOrbit reader 2.7.1-kindlefetch
 
+## AI Library Map analysis: native deployment
+
+- Add a reader-scoped AI endpoint using BookOrbit's configured Fast slot, existing budgets/ledger and per-reader limits.
+- Analyze verified candidates, verify additional proposed titles, and label semantic reasons as AI interpretations in Closest/Unexpected views.
+- Exclude progress, annotations, pairing and book contents from model input; require explicit consent and normal permissions.
+- Add source guards, Nest HTTP/service tests and repeatable CI checks. Prepare matching KOReader AI list support.
+- Back up native data/settings and customized code, build the complete server and website, and activate through a controlled BookOrbit restart. All 57 activation preservation checks passed, including reading records, annotations, profiles, queues and active sessions.
+- Connect directly to the existing local Ollama model. Remove the ReadPrelude integration and disable its API/worker startup entries after a separate backup. Keep its stored data recoverable.
+- Leave the disconnected e-reader and parked jobs untouched. See the live verification notes in [Library Map](docs/LIBRARY_MAP.md).
+
+
+## Expanded Library Map website
+
+- Add opt-in external title/author search through configured BookOrbit catalogs, external seed navigation, explained recommendations and explicit Discover saving.
+- Remove generic-only graph connections and the native alphabetical default seed.
+- Keep catalog recommendations separate from specific metadata matches; AI analysis is now implemented as a separate backend feature; see the current AI implementation notes.
+- Prepare a guarded KOReader Related books companion patch for Kindle Fetch 0.10.3.
+- Deploy the expanded website while retaining rollback code/assets and preserving the physical e-reader.
+
+
+## Library Map (optional frontend)
+
+- Add an original, bounded book/author/topic graph with Closest and Unexpected views, search, status filters and an accessible list alternative.
+- Include a read-only native website adapter and hash-guarded source integration helper, plus tests and an isolated demo preview.
+- Deploy the original native frontend through an atomic static-link switch after a private database/assets backup, full client type check, targeted lint and production build. All 38 reading/job table fingerprints, backend PID, reader code and configuration stayed unchanged. No backend restart, migration, reader installation or job replay. See [Library Map](docs/LIBRARY_MAP.md).
+
 The shorter version label fits the server’s 20-character sync limit. Home combines local reading days with account history, including days waiting for upload. A gap still breaks a streak.
 
 Use **BookOrbit → Settings → About & updates → Check for update**, install and restart. On a connected reader, use **This book → Sync now** and check Home. Keep Reading Statistics enabled. Auto-sync can retry queued activity after reconnection.

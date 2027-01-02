@@ -87,3 +87,63 @@ SimpleUI **3.0.0** and the complete patched BookOrbit **2.0.0** plugin were inst
 The 2.6.1 reader catalog again supports the optional Kindle Fetch search/import bridge. The local build advertises 2.6.2-local-kindlefetch so an installed 2.6.1 reader detects an update. The guarded helper checks both source files and refuses unknown local changes before writing. Automated checks cover clean application, repeat application, the already-restored catalog with its old version, and modified-main rejection. Existing callback checks cover library/scoped/recent search, capability detection, error handling, and linking the imported local copy before opening.
 
 Lua 5.1 syntax and the actual updater's version comparison were checked locally. The generated archive was read back and verified against the repaired files. The saved credentials used for a live authenticated update check returned HTTP 401; no account credentials were changed. This does not establish physical-device installation or live Z-Library search. Those checks remain pending.
+
+## Library Map review preview
+
+The standalone graph was exercised in the browser for Closest, Unexpected and
+book recentering. Pure Node tests cover relationship evidence, bounds, private
+field removal, adapter contracts and preview HTTP restrictions. Python tests
+cover source backups, refusal of unknown source, symlink refusal, rollback and
+real pinned-source application/idempotency in a disposable directory. The Vue
+wrapper passed an isolated `vue-tsc` check with the actual Vue/Router packages
+and a typed stub matching the reviewed BookOrbit API helper. This is not a full
+BookOrbit production build or live authenticated end-to-end result. No device or
+production reading state was changed. See [Library Map](LIBRARY_MAP.md).
+
+### Native Library Map deployment, January 1, 2027
+
+Feature revision `64059fbb15c1002757253a2a1f43596afd2f7b7f` passed the full installed
+client type check, targeted ESLint and Vite production build in a separate release
+directory. The real authenticated catalog adapter passed its search/load/graph
+checks. The native database and settings archive plus old website assets were
+backed up before activation. The static-directory symlink was switched without
+restarting the backend. All 38 reading/job table row fingerprints matched before
+and after the catalog test and activation, and again in final verification.
+Backend PID, backend distribution, served KOReader plugin and private configuration
+hashes were preserved. No migration or sync/job endpoint was invoked. The deployed
+map asset matched its build hash and contained both connection modes. A browser
+on another Mac reached the production sign-in page; a signed-in production UI
+session was not tested. Existing standalone browser checks remain the interaction
+verification. Deployment guard tests also cover automatic website rollback on a
+reading-state mismatch without editing reading data. Private addresses, account
+data, book contents and backup paths are excluded from this public record.
+
+
+Expanded Library Map preview: 16 Node tests pass, including opt-in sources,
+external seed contracts, explicit Saved writes, permission denial, source-link
+validation, generic-edge suppression and loopback HTTP restrictions. Seven
+source/deployment integration tests pass. The Vue wrapper passes an isolated
+strict type check using API/permission type stubs; this is not a complete native
+client build. The related reader patch passes Lua syntax, backup/idempotency and
+an unchanged-state sentinel check in a disposable copy. Kindle Fetch's full Lua
+checks and package build pass. No live external provider lookup, physical e-reader
+UI test, production activation, sync or parked-job replay was performed.
+
+
+AI analysis implementation supersedes the earlier unimplemented-stage note.
+The Nest integration harness passes 15 tests covering HTTP validation, permission
+and API-key policies, model orchestration, title/author verification, metadata
+minimization, per-reader limits, safe provider errors, cache separation,
+cancellation and concurrency. It also checks guarded source preparation,
+backups/idempotency, unknown-edit refusal, and the pinned server's formatting and
+ESLint rules. The configured model is stubbed in tests; no live provider request
+or full production backend build has been performed. The standalone AI response
+sample is explicitly labeled. Reader AI calls and owned-book routing are covered
+by the Kindle Fetch regression suite; physical e-ink UI remains unverified.
+
+Shared-client job isolation is also tested through the actual AI provider adapter
+and JSON validator, with HTTP responses supplied by a test double: isolated
+success retains quota/slot pauses, isolated authentication failure does not mark
+the shared connection failing, isolated quota refusal does not record a shared
+pause, and ordinary callers retain prior recovery behavior. These tests write
+only fake usage rows and make no external network calls.

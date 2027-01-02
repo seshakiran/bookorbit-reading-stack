@@ -26,6 +26,10 @@ Native on Apple Silicon · Docker Compose on Linux · KOReader companion plugins
 
 ---
 
+**Library Map:** explore books with a graph, Closest and Unexpected views, external catalog search and AI analysis. The deployed version automatically restores your latest saved analysis and offers Goodreads links. Clicking a suggested book to center it and analyze its own connections—including books outside your library—is implemented and tested; that navigation update is awaiting production activation after remote access was interrupted. [Preview, native integration and deployment notes](docs/LIBRARY_MAP.md). The physical reader companion is deferred.
+
+**InkBrook is a separate product:** its plugin, illustration service and commercial planning live in the private `seshakiran/inkbrook` repository. InkBrook is being developed toward monetization; its source is not bundled here, and this deployment kit's MIT license does not cover it. Product packaging and licensing remain to be finalized.
+
 Bring an ebook library, audiobook server, and reading integrations together. Run native services on a Mac Mini without a Linux VM, or host the stack on a Linux server with persistent storage and HTTPS.
 
 This is an **independent deployment kit** for [BookOrbit](https://github.com/bookorbit/bookorbit), [Audiobookshelf](https://github.com/advplyr/audiobookshelf), and [BookBridge](https://github.com/cporcellijr/bookbridge). It is not an official distribution of those projects. Full upstream checkouts, full books, proprietary fonts, and personalized plugins are not bundled. A targeted BookOrbit source patch adds optional local audiobook creation. A short narrated demonstration excerpt is included below.
@@ -502,3 +506,9 @@ scripts/      Public-tree checks and deployment smoke tests
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [specification](docs/SPEC.md). Do not submit books, runtime data, personal plugin packages, or credentials.
 
 Built around the work of the BookOrbit, Audiobookshelf, BookBridge, KOReader, Stylus Annotations, Ink Away, PostgreSQL/pgvector, and Caddy communities. See [THIRD_PARTY.md](THIRD_PARTY.md). The MIT license here covers this repository's original deployment helpers and documentation; upstream projects retain their own licenses.
+
+
+The [expanded Library Map](docs/LIBRARY_MAP.md#expanded-discovery)
+adds opt-in outside-book discovery, local AI analysis through the configured model,
+spending controls and catalog verification. A KOReader Related books list is
+prepared in source; the physical e-reader update is deferred.
