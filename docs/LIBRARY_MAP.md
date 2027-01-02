@@ -340,6 +340,17 @@ against an isolated copy of its source. This guarded upgrade changes only the
 Library Map payloads and shared map types, refusing unknown local edits and
 preserving native framework customizations. Build and verify before activation.
 
+The saved-analysis update (`810bbb1`) is deployed to the production Mac mini.
+A fresh consistent settings/database backup preceded activation, and the full
+native backend and website builds passed. All 57 protected table snapshots
+matched across activation. Live verification returned nine Goodreads-backed
+suggestions in 33.96 seconds; two saved-result reads and automatic rendering
+through the actual frontend adapter/widget caused no additional model calls.
+All 38 reading/job table snapshots, configuration and the served reader plugin
+remained unchanged. After verification, 55 other protected tables still matched;
+the sign-in checks created normal authentication/session activity. Private
+snapshots have the verified `0700` directory and `0600` file permissions.
+
 Prepare frontend source first, then the backend/shared-type integration in a
 clean, pinned disposable checkout, each with a new external source backup:
 
