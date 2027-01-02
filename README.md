@@ -26,7 +26,9 @@ Native on Apple Silicon · Docker Compose on Linux · KOReader companion plugins
 
 ---
 
-**Library Map:** explore books with a graph, Closest and Unexpected views, external catalog search and optional local AI analysis. [Preview, native integration and deployment notes](docs/LIBRARY_MAP.md). The website and AI backend are deployed on the native installation; the physical reader companion is deferred.
+**Library Map:** explore books with a graph, Closest and Unexpected views, external catalog search and AI analysis. The deployed version automatically restores your latest saved analysis and offers Goodreads links. Clicking a suggested book to center it and analyze its own connections—including books outside your library—is implemented and tested; that navigation update is awaiting production activation after remote access was interrupted. [Preview, native integration and deployment notes](docs/LIBRARY_MAP.md). The physical reader companion is deferred.
+
+**InkBrook is a separate product:** its plugin, illustration service and commercial planning live in the private `seshakiran/inkbrook` repository. InkBrook is being developed toward monetization; its source is not bundled here, and this deployment kit's MIT license does not cover it. Product packaging and licensing remain to be finalized.
 
 Bring an ebook library, audiobook server, and reading integrations together. Run native services on a Mac Mini without a Linux VM, or host the stack on a Linux server with persistent storage and HTTPS.
 
