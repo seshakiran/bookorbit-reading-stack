@@ -115,6 +115,14 @@ function setup() {
   const providers = {
     getConfig: vi.fn().mockResolvedValue({ goodreads: { enabled: true } }),
   };
+  const saved = new Map();
+  const history = {
+    read: vi.fn((key: string) => Promise.resolve(saved.get(key) ?? null)),
+    save: vi.fn((key: string, analysis: unknown) => {
+      saved.set(key, { savedAt: '2027-01-01T00:00:00.000Z', analysis: structuredClone(analysis) });
+      return Promise.resolve();
+    }),
+  };
   const service = new LibraryMapService(
     ai as never,
     settings as never,
@@ -123,11 +131,37 @@ function setup() {
     discovery as never,
     metadata as never,
     providers as never,
+    history as never,
   );
-  return { service, ai, snapshot, ledger, books, discovery, metadata, answer };
+  return { service, ai, snapshot, ledger, books, discovery, metadata, answer, history };
 }
 const signal = () => new AbortController().signal;
 describe('Library Map AI orchestration', () => {
+  it('restores saved analysis without model calls and rechecks the current reader access', async () => {
+    const f = setup();
+    expect(await f.service.latest(user)).toBeNull();
+    await f.service.analyze(user, request, signal());
+    const saved = await f.service.latest(user);
+    expect(saved?.analysis.connections).toHaveLength(1);
+    expect(saved?.analysis.cached).toBe(true);
+    expect(f.ai.complete).toHaveBeenCalledTimes(1);
+    expect(await f.service.latest({ ...user, id: 8 })).toBeNull();
+    expect(await f.service.latest({ ...user, tokenVersion: 2 })).toBeNull();
+    expect(await f.service.latest({ ...user, permissions: ['different'] } as unknown as RequestUser)).toBeNull();
+    f.books.findCardsByIds.mockResolvedValue([]);
+    expect((await f.service.latest(user))?.analysis.connections).toHaveLength(0);
+    f.books.getDetail.mockRejectedValue(new ForbiddenException());
+    expect(await f.service.latest(user)).toBeNull();
+    expect(f.ai.complete).toHaveBeenCalledTimes(1);
+  });
+  it('does not restore analysis when the feature or catalog is disabled', async () => {
+    const f = setup();
+    await f.service.analyze(user, request, signal());
+    f.discovery.status.mockResolvedValue({ enabled: false, sources: [] });
+    expect(await f.service.latest(user)).toBeNull();
+    f.snapshot.features['library-map'].enabled = false;
+    expect(await f.service.latest(user)).toBeNull();
+  });
   it('uses the configured feature/model, minimal metadata and a permission-checked deferred seed', async () => {
     const f = setup();
     const out = await f.service.analyze(user, request, signal());

@@ -22,6 +22,7 @@ export interface MapBook {
 export interface LibrarySource {
   label: string;
   analysisLabel?: string;
+  latest?(signal?: AbortSignal): Promise<MapDataset | null>;
   search(query: string, signal?: AbortSignal): Promise<MapBook[]>;
   enableDiscovery?(signal?: AbortSignal): Promise<void>;
   disableDiscovery?(): void;
@@ -38,16 +39,17 @@ export interface LibrarySource {
   }>;
   canSave?(book: MapBook): boolean;
   save?(book: MapBook, signal?: AbortSignal): Promise<boolean>;
-  load(
-    id: number | string,
-    signal?: AbortSignal,
-  ): Promise<{
-    focus: MapBook;
-    books: MapBook[];
-    limited?: boolean;
-    label?: string;
-    notice?: string;
-  }>;
+  load(id: number | string, signal?: AbortSignal): Promise<MapDataset>;
+}
+export interface MapDataset {
+  focus: MapBook;
+  books: MapBook[];
+  limited?: boolean;
+  label?: string;
+  notice?: string;
+  aiModel?: string;
+  savedAt?: string;
+  restored?: boolean;
 }
 export interface LibraryMapController {
   select(id: number | string, remember?: boolean): Promise<void>;

@@ -308,12 +308,37 @@ covering both isolated and legacy recovery behavior.
 API contract:
 
 - `GET /api/v1/library-map/status`: readiness and a non-secret setup reason.
+- `GET /api/v1/library-map/latest`: the reader's latest saved successful analysis,
+  or `null`. Opening Library Map restores this automatically without inference
+  or external catalog requests. Access, content filters, feature settings and
+  enabled catalog sources are checked again; inaccessible books are omitted.
 - `POST /api/v1/library-map/analysis`: exactly one seed, either `bookId` or
   `source` plus `providerId`; optional `candidateIds` (at most 12); required
   `consent: true`. DTO validation rejects extra fields, including reading state.
 - Response: verified focus, up to 12 connections with book metadata, mode,
   theme, reason, provenance and basis; rejected count, model, cache flag and
   prompt version. Normal AI usage is written to BookOrbit's existing ledger.
+
+The latest successful result is also saved across server restarts in a private,
+atomic JSON file under `storage.appDataPath/library-map-analysis`. Each file is
+scoped to the reader and current authorization scope, with mode `0600` inside a
+`0700` directory. Only normalized catalog metadata and connection explanations
+are retained; reading positions, highlights, annotations and book files are
+excluded. This saved snapshot is separate from the 20-minute inference cache.
+Selecting a different seed still opens that book instead of restoring another
+seed. A new analysis replaces the reader's previous snapshot.
+
+Each suggested book, the focus card and book details offer a Goodreads action.
+Verified Goodreads records open directly with **View on Goodreads**. Books with
+no verified Goodreads ID use **Find on Goodreads**, an encoded title/author
+search; the interface does not invent a Goodreads record or claim the search is
+verified.
+
+For an installation already running the reviewed AI release, use
+`apply_library_map_ai.py --payload-only --apply --backup /path/to/new-backup`
+against an isolated copy of its source. This guarded upgrade changes only the
+Library Map payloads and shared map types, refusing unknown local edits and
+preserving native framework customizations. Build and verify before activation.
 
 Prepare frontend source first, then the backend/shared-type integration in a
 clean, pinned disposable checkout, each with a new external source backup:

@@ -237,6 +237,68 @@ export function createDiscoverySource(request, { allowExternal = true } = {}) {
   }
   return {
     label: "BookOrbit library and external catalogs",
+    async latest(signal) {
+      const response = await request("/api/v1/library-map/latest", {
+        signal: AbortSignal.any([
+          signal ?? new AbortController().signal,
+          AbortSignal.timeout(20000),
+        ]),
+      });
+      if (response.status === 404 || response.status === 403) return null;
+      if (!response.ok)
+        throw new Error("Your saved Library Map analysis could not be loaded.");
+      const saved = await response.json();
+      if (!saved) return null;
+      const data = saved.analysis;
+      const focus = normalizeBook(data?.focus);
+      if (!focus || !Array.isArray(data.connections)) return null;
+      // This reads configuration only. Restoring never calls a model or external catalog.
+      await this.enableDiscovery(signal);
+      const books = data.connections.slice(0, 12).flatMap((relation) => {
+        if (relation.provenance !== "ai-interpretation") return [];
+        const book = normalizeBook({
+          ...relation.book,
+          aiConnections: [
+            {
+              seed: focus.id,
+              mode: relation.mode,
+              theme: relation.theme,
+              reason: relation.reason,
+              basis: relation.basis,
+            },
+          ],
+        });
+        if (!book || !book.aiConnections.length) return [];
+        if (book.origin === "external") remember(book);
+        return [book];
+      });
+      let dataset = { focus, books: [focus] };
+      if (focus.origin === "owned")
+        dataset = await library.load(focus.id, signal);
+      else remember(focus);
+      const merged = new Map(dataset.books.map((book) => [book.id, book]));
+      for (const book of books) {
+        const existing = merged.get(book.id);
+        merged.set(
+          book.id,
+          existing
+            ? {
+                ...existing,
+                links: book.links,
+                aiConnections: book.aiConnections,
+              }
+            : book,
+        );
+      }
+      return {
+        ...dataset,
+        books: [...merged.values()].slice(0, 180),
+        aiModel: String(data.model ?? "Configured model").slice(0, 200),
+        savedAt: String(saved.savedAt ?? ""),
+        restored: true,
+        label: this.label,
+      };
+    },
     async enableDiscovery(signal) {
       const status = await get("/api/v1/discover/status", signal);
       sources = status.enabled

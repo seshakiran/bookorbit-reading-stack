@@ -320,3 +320,15 @@ export function searchBooks(books, query, limit = 12) {
     )
     .slice(0, Math.min(limit, 20));
 }
+
+export function goodreadsDestination(book) {
+  const verified = safeLinks(book.links).find(
+    (link) => link.source === "goodreads",
+  );
+  if (verified) return { url: verified.url, label: "View on Goodreads" };
+  const query = [book.title, ...(book.authors ?? [])].join(" ").slice(0, 500);
+  return {
+    url: `https://www.goodreads.com/search?q=${encodeURIComponent(query)}`,
+    label: "Find on Goodreads",
+  };
+}

@@ -11,6 +11,7 @@ allowed = {
     '.gitattributes', 'README.md', 'RELEASE_NOTES.md', 'LICENSE', 'THIRD_PARTY.md', 'CONTRIBUTING.md', '.gitignore',
     'CHANGELOG.md', '.github/plugin_notes.py', '.github/workflows/plugin-notes.yml', '.github/workflows/validate.yml',
     'assets/audio/marvin-reading-handoff-sample.mp3',
+    'library-map/server/library-map-history.ts', 'library-map/server/library-map-history.test.ts', 'library-map/tests/restore.test.mjs',
     'patches/bookorbit-ai-interactive-isolation.patch', 'library-map/server/library-map-isolation.test.ts',
     'patches/bookorbit-related-books-ai.patch', 'scripts/apply_library_map_ai.py', 'scripts/test_library_map_ai.py',
     *('library-map/server/' + n for n in ['library-map.types.ts', 'library-map-analysis.ts', 'library-map-analysis.test.ts', 'library-map.service.ts', 'library-map.service.test.ts', 'library-map.controller.ts', 'library-map.controller.test.ts', 'library-map.module.ts']),

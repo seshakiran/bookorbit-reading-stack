@@ -17,6 +17,7 @@ import type {
   LibraryMapAnalysisResponse,
   LibraryMapAiStatus,
   LibraryMapVerifiedBook,
+  LibraryMapSavedAnalysis,
   MetadataCandidate,
 } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
@@ -40,6 +41,7 @@ import {
   matchesProposedBook,
   verifyMapAnalysis,
 } from './library-map-analysis';
+import { LibraryMapHistoryStore } from './library-map-history';
 
 const FEATURE = 'library-map';
 const CACHE_TTL = 20 * 60_000;
@@ -79,7 +81,60 @@ export class LibraryMapService {
     private readonly discovery: DiscoverService,
     private readonly metadata: MetadataFetchService,
     private readonly providers: ProviderConfigService,
+    private readonly history: LibraryMapHistoryStore,
   ) {}
+
+  private historyKey(user: RequestUser): string {
+    return createHash('sha256')
+      .update(
+        principalCacheKey(
+          user,
+          JSON.stringify({
+            userId: user.id,
+            tokenVersion: user.tokenVersion,
+            superuser: user.isSuperuser,
+            permissions: [...(user.permissions ?? [])].sort(),
+            filters: user.contentFilters,
+          }),
+        ),
+      )
+      .digest('hex');
+  }
+  async latest(user: RequestUser): Promise<LibraryMapSavedAnalysis | null> {
+    if (!(await this.settings.snapshot()).features[FEATURE].enabled) return null;
+    const sources = await this.sources(user);
+    if (!sources.length) return null;
+    const saved = await this.history.read(this.historyKey(user));
+    if (!saved) return null;
+    const allowedExternal = (book: LibraryMapVerifiedBook): LibraryMapVerifiedBook | null => {
+      const links = book.links.filter((link) => sources.includes(link.source));
+      return typeof book.id === 'number' || links.some((link) => book.id === `external:${link.source}:${link.id}`) ? { ...book, links } : null;
+    };
+    const analysis = saved.analysis;
+    let focus = allowedExternal(analysis.focus);
+    if (!focus) return null;
+    if (typeof focus.id === 'number') {
+      try {
+        const current = mapMetadata(
+          (await this.books.getDetail(focus.id, user, { deferReadAloudSync: true })) as unknown as Record<string, unknown>,
+          focus.id,
+        );
+        if (current.title !== focus.title || JSON.stringify(current.authors) !== JSON.stringify(focus.authors)) return null;
+        focus = current;
+      } catch {
+        return null;
+      }
+    }
+    const localIds = analysis.connections.map((edge) => edge.book.id).filter((id): id is number => typeof id === 'number');
+    const local = await this.books.findCardsByIds(user, localIds);
+    const allowed = new Map(local.map((raw) => [raw.id, mapMetadata(raw as unknown as Record<string, unknown>, raw.id)]));
+    const connections = analysis.connections.flatMap((edge) => {
+      const current = typeof edge.book.id === 'number' ? allowed.get(edge.book.id) : allowedExternal(edge.book);
+      if (!current || current.title !== edge.book.title || JSON.stringify(current.authors) !== JSON.stringify(edge.book.authors)) return [];
+      return [{ ...edge, book: current }];
+    });
+    return { ...saved, analysis: { ...analysis, focus, connections, cached: true } };
+  }
 
   async status(user: RequestUser): Promise<LibraryMapAiStatus> {
     const snapshot = await this.settings.snapshot();
@@ -204,6 +259,7 @@ export class LibraryMapService {
         .digest('hex');
       const cached = this.cache.get(key);
       if (cached && cached.expires > Date.now()) {
+        await this.history.save(this.historyKey(user), cached.response);
         this.logger.log(`[library_map.analyze] [end] userId=${user.id} cached=true durationMs=${Date.now() - started} - analysis returned`);
         return { ...cached.response, cached: true };
       }
@@ -260,6 +316,7 @@ export class LibraryMapService {
         cached: false,
         promptVersion: MAP_PROMPT_VERSION,
       };
+      await this.history.save(this.historyKey(user), response);
       this.cache.delete(key);
       this.cache.set(key, { expires: Date.now() + CACHE_TTL, response });
       if (this.cache.size > CACHE_SIZE) this.cache.delete(this.cache.keys().next().value!);

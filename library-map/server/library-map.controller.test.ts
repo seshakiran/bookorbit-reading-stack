@@ -33,7 +33,7 @@ describe('Library Map HTTP contract', () => {
       providers: [
         {
           provide: LibraryMapService,
-          useValue: { analyze, status: () => ({ ready: true }) },
+          useValue: { analyze, status: () => ({ ready: true }), latest: () => null },
         },
       ],
     }).compile();
@@ -110,6 +110,15 @@ describe('Library Map HTTP contract', () => {
         payload: { bookId: 1, consent: true },
       });
       expect(result.statusCode).toBe(403);
+    }
+    expect(analyze).toHaveBeenCalledTimes(1);
+  });
+  it('restores through a session-only, permission-checked GET with no shared HTTP cache', async () => {
+    const saved = await app.inject({ method: 'GET', url: '/api/v1/library-map/latest' });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.headers['cache-control']).toBe('no-store');
+    for (const headers of [{ 'x-test-deny': '1' }, { 'x-test-key': '1' }]) {
+      expect((await app.inject({ method: 'GET', url: '/api/v1/library-map/latest', headers })).statusCode).toBe(403);
     }
     expect(analyze).toHaveBeenCalledTimes(1);
   });

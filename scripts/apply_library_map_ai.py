@@ -12,6 +12,28 @@ PATCHED = {'server/src/app.module.ts': ['23a7efaa270b7776db0fb7432c65ba3caae839e
 MAP_LOCALE = '8131ad973ce50555f91a5ea3a97cb5d76d4da26c80a4d0d7caafe3b06d4b022e'
 
 
+# Exact payloads from the previously reviewed AI release; unrelated source stays untouched.
+DEPLOYED_AI_PAYLOAD = {'client/src/features/library-map/core.mjs': 'dcf3bb700e8d4096d55c0c2173242b0ea886ddcad1fc6a2863be3f2f5b8eadda', 'client/src/features/library-map/styles.mjs': '861ae6de8af3feb7f7c2b73e4c68c0038e844f29bb9391c3238ac488d4a652c5', 'client/src/features/library-map/widget.mjs': 'b5c62261d4092dbc489e8cb84f5f65c0cf9b761c0e0fb0164e306afcc4dae6a3', 'client/src/features/library-map/widget.d.mts': 'db9b079acb561ff00c6cbdeb91ef3032c486d0bd0a827f9e21316a688d9c1168', 'client/src/features/library-map/native-adapter.mjs': '8cb76aa8ca8bb3e40bf3cdd391cbec9719d235027731810687cf549f6d1da0c7', 'client/src/features/library-map/native-adapter.d.mts': '3d35270c0efe21ece9534a5d5bc44f06cb583fb9ff7b1b2e34bf1e7ad83b8402', 'client/src/features/library-map/LibraryMapView.vue': '57eb9720c59ad26dd3eb2a334fffc711bd766f3043f80374199ba3f61b9caab7', 'server/src/modules/library-map/library-map.service.ts': '843f84b513b150a4a879e118ef3ad0fa7a472b0fbfc9972aaa37a5fb8f9463bf', 'server/src/modules/library-map/library-map-history.ts': None, 'server/src/modules/library-map/library-map.controller.ts': '01d7bac9da8989f7720eb7eceede75048afffdc930ae4d304b91e739483c06d7', 'server/src/modules/library-map/library-map-analysis.ts': '254901423fd90b4ff0022651cdf9e17e64b1ceec80cf3f834c167ab03f6c4c7c', 'server/src/modules/library-map/library-map.module.ts': '14956649643275d24ac24eba57b1965b8cc087554c61133055c2fa2221ffbabe', 'packages/types/src/library-map.ts': '350f4698eb3212eeadbc7c7bd0fb19718d1809c59be8eead2261284869690d19'}
+PAYLOAD_SOURCES = {'client/src/features/library-map/core.mjs': 'library-map/core.mjs', 'client/src/features/library-map/styles.mjs': 'library-map/styles.mjs', 'client/src/features/library-map/widget.mjs': 'library-map/widget.mjs', 'client/src/features/library-map/widget.d.mts': 'library-map/widget.d.mts', 'client/src/features/library-map/native-adapter.mjs': 'library-map/native-adapter.mjs', 'client/src/features/library-map/native-adapter.d.mts': 'library-map/native-adapter.d.mts', 'client/src/features/library-map/LibraryMapView.vue': 'library-map/native/LibraryMapView.vue', 'server/src/modules/library-map/library-map.service.ts': 'library-map/server/library-map.service.ts', 'server/src/modules/library-map/library-map-history.ts': 'library-map/server/library-map-history.ts', 'server/src/modules/library-map/library-map.controller.ts': 'library-map/server/library-map.controller.ts', 'server/src/modules/library-map/library-map-analysis.ts': 'library-map/server/library-map-analysis.ts', 'server/src/modules/library-map/library-map.module.ts': 'library-map/server/library-map.module.ts', 'packages/types/src/library-map.ts': 'library-map/server/library-map.types.ts'}
+
+def payload_plan(source):
+    source = source.resolve()
+    outputs = {}
+    for name, payload in PAYLOAD_SOURCES.items():
+        target = source / name
+        if not target.resolve().is_relative_to(source) or any(p.is_symlink() for p in [target, *target.parents] if p != source and p.is_relative_to(source)):
+            raise SystemExit('Refusing a payload path outside the checkout or through a symlink.')
+        data = (ROOT / payload).read_bytes()
+        previous = DEPLOYED_AI_PAYLOAD[name]
+        if target.exists():
+            if not target.is_file() or (target.read_bytes() != data and digest(target.read_bytes()) != previous):
+                raise SystemExit(f'Unreviewed Library Map payload: {name}; preserve the installed source.')
+        elif previous is not None:
+            raise SystemExit(f'Expected installed AI payload: {name}')
+        outputs[name] = data
+    return outputs
+
+
 def replace_once(text, before, after):
     if text.count(before) != 1:
         raise SystemExit('Expected exactly one reviewed source anchor; nothing changed.')
@@ -134,9 +156,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--payload-only', action='store_true', help='Upgrade only exact reviewed, previously installed Library Map AI payloads')
     parser.add_argument('--backup', type=Path)
     args = parser.parse_args()
-    outputs = plan(args.source)
+    outputs = payload_plan(args.source) if args.payload_only else plan(args.source)
     if args.apply:
         if not args.backup:
             parser.error('--apply requires a new backup directory')

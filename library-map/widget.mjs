@@ -4,6 +4,7 @@ import {
   statusGroup,
   normalizeBook,
   bookId,
+  goodreadsDestination,
 } from "./core.mjs";
 import { styles } from "./styles.mjs";
 const esc = (value) =>
@@ -39,6 +40,10 @@ const statusText = (b) =>
         statusGroup(b.status)
       ];
 const firstAuthor = (b) => b.authors.join(", ") || "Unknown author";
+const goodreadsAction = (book) => {
+  const link = goodreadsDestination(book);
+  return `<a class="goodreads-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(link.label + ": " + book.title)}">${esc(link.label)} ↗</a>`;
+};
 function stars() {
   return Array.from(
     { length: 65 },
@@ -165,7 +170,15 @@ export function mountLibraryMap(
      .map((g) => `<span class="tag">${esc(g)}</span>`)
      .join(
        "",
-     )}</div><button class="details-btn" data-action="details">${focus.origin === "external" ? "View catalog record" : "View book details"} ↗</button>${source.canSave?.(focus) ? `<button class="details-btn" data-action="save" ${focus.saved ? "disabled" : ""}>${focus.saved ? "Saved in Discover" : "Save in Discover"}</button>` : ""}${focus.links.map((link) => `<a class="catalog-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(link.source)}</a>`).join("")}</section><section class="insight"><div class="section-label">${state.mode === "closest" ? "A GOOD PLACE TO START" : "TAKE THE SCENIC ROUTE"}</div><div class="insight-title">${state.mode === "closest" ? "Something familiar. Something new." : "Different shelves. Shared ideas."}</div><p>${state.dataset.aiModel ? "AI connections are interpretations. Catalog links verify book identity, not the interpretation. " : ""}${state.mode === "closest" ? "Shared labels are metadata evidence. Catalog recommendations mean the source suggests the book, without establishing a theme or influence." : "Metadata matches cross known genres. AI connections suggest a specific contrasting perspective and are labeled as interpretations."}</p></section></aside></div>
+     )}</div><button class="details-btn" data-action="details">${focus.origin === "external" ? "View catalog record" : "View book details"} ↗</button>${source.canSave?.(focus) ? `<button class="details-btn" data-action="save" ${focus.saved ? "disabled" : ""}>${focus.saved ? "Saved in Discover" : "Save in Discover"}</button>` : ""}${goodreadsAction(focus)}${focus.links
+     .filter((link) => link.source !== "goodreads")
+     .map(
+       (link) =>
+         `<a class="catalog-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(link.source)}</a>`,
+     )
+     .join(
+       "",
+     )}</section><section class="insight"><div class="section-label">${state.mode === "closest" ? "A GOOD PLACE TO START" : "TAKE THE SCENIC ROUTE"}</div><div class="insight-title">${state.mode === "closest" ? "Something familiar. Something new." : "Different shelves. Shared ideas."}</div><p>${state.dataset.aiModel ? "AI connections are interpretations. Catalog links verify book identity, not the interpretation. " : ""}${state.mode === "closest" ? "Shared labels are metadata evidence. Catalog recommendations mean the source suggests the book, without establishing a theme or influence." : "Metadata matches cross known genres. AI connections suggest a specific contrasting perspective and are labeled as interpretations."}</p></section></aside></div>
    ${state.dataset.limited ? '<div class="banner">Showing a bounded set of related titles. Search for a book to explore a different neighborhood.</div>' : ""}
    <section class="list-panel" aria-label="Connected books"><div class="list-heading"><h2>${state.mode === "closest" ? "Your next chapter" : "Unexpected connections"} <span class="sub">${map.total ? "· " + map.total + " connections" : ""}</span></h2><button class="view-toggle" data-action="reader" aria-pressed="${state.reader}">${icon(state.reader ? "map" : "list", 12)} ${state.reader ? "Graph view" : "List view"}</button></div><div class="connection-grid">${
      map.results
@@ -176,7 +189,7 @@ export function mountLibraryMap(
                .slice(0, 2)
                .map((e) => e.explanation ?? e.label)
                .join(" "),
-           )}</small></span></button>${r.evidence.some((e) => e.kind === "ai") ? `<small class="ai-source-note">AI interpretation · ${r.evidence.find((e) => e.kind === "ai").basis === "model-knowledge" ? "Model knowledge; catalog verifies identity" : "Based on supplied catalog metadata"}${r.book.links.map((link) => ` · <a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.source)} record ↗</a>`).join("")}</small>` : ""}</article>`,
+           )}</small></span></button>${r.evidence.some((e) => e.kind === "ai") ? `<small class="ai-source-note">AI interpretation · ${r.evidence.find((e) => e.kind === "ai").basis === "model-knowledge" ? "Model knowledge; catalog verifies identity" : "Based on supplied catalog metadata"}${r.book.links.map((link) => ` · <a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.source)} record ↗</a>`).join("")}</small>` : ""}${goodreadsAction(r.book)}</article>`,
        )
        .join("") ||
      '<p class="sub">No books match this view. Try All or another starting point.</p>'
@@ -267,7 +280,15 @@ export function mountLibraryMap(
     previousFocus = root.activeElement;
     const overlay = document.createElement("div");
     overlay.className = "modal-backdrop";
-    overlay.innerHTML = `<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title"><h2 id="book-dialog-title">${esc(book.title)}</h2><p>${esc(firstAuthor(book))}</p><p>${esc(book.genres.join(" · "))}</p><div class="tags">${book.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div><p>${esc(statusText(book))} · ${book.origin === "external" ? "External catalog metadata" : "Library metadata"}</p>${book.links.map((link) => `<a class="catalog-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(link.source)} catalog record ↗</a>`).join("")}<button data-action="close-dialog">Close details</button></section>`;
+    overlay.innerHTML = `<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title"><h2 id="book-dialog-title">${esc(book.title)}</h2><p>${esc(firstAuthor(book))}</p><p>${esc(book.genres.join(" · "))}</p><div class="tags">${book.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div><p>${esc(statusText(book))} · ${book.origin === "external" ? "External catalog metadata" : "Library metadata"}</p>${goodreadsAction(book)}${book.links
+      .filter((link) => link.source !== "goodreads")
+      .map(
+        (link) =>
+          `<a class="catalog-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Open ${esc(link.source)} catalog record ↗</a>`,
+      )
+      .join(
+        "",
+      )}<button data-action="close-dialog">Close details</button></section>`;
     root.append(overlay);
     overlay.querySelector("button").focus();
   }
@@ -465,7 +486,13 @@ export function mountLibraryMap(
         const existing = merged.get(book.id);
         merged.set(
           book.id,
-          existing ? { ...existing, aiConnections: book.aiConnections } : book,
+          existing
+            ? {
+                ...existing,
+                links: book.links,
+                aiConnections: book.aiConnections,
+              }
+            : book,
         );
       }
       dataset.books = [...merged.values()].slice(0, 180);
@@ -530,6 +557,22 @@ export function mountLibraryMap(
     try {
       const first = initialId;
       if (disposed) return;
+      if (source.latest) {
+        const n = ++sequence;
+        controller = new AbortController();
+        const saved = await source.latest(controller.signal);
+        if (disposed || n !== sequence) return;
+        if (saved && (!first || bookId(first) === saved.focus.id)) {
+          state.dataset = saved;
+          state.discovery = true;
+          state.loading = false;
+          cache.set(saved.focus.id, saved);
+          state.notice = `Your saved AI analysis · ${saved.aiModel}. Connections are AI interpretations. Goodreads links open the book's catalog record; opening Library Map does not run a new analysis.`;
+          render();
+          onFocus?.(saved.focus.id);
+          return;
+        }
+      }
       if (!first) {
         state.error = null;
         state.loading = false;

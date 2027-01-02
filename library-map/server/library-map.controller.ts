@@ -34,6 +34,11 @@ export class LibraryMapController {
   status(@CurrentUser() user: RequestUser) {
     return this.libraryMap.status(user);
   }
+  @Get('latest')
+  @Header('Cache-Control', 'no-store')
+  latest(@CurrentUser() user: RequestUser) {
+    return this.libraryMap.latest(user);
+  }
   @Post('analysis')
   @HttpCode(200)
   @RouteConfig({ bodyLimit: 8192 })

@@ -35,6 +35,10 @@ export interface LibraryMapAnalysisResponse {
   cached: boolean;
   promptVersion: string;
 }
+export interface LibraryMapSavedAnalysis {
+  savedAt: string;
+  analysis: LibraryMapAnalysisResponse;
+}
 export interface LibraryMapAiStatus {
   ready: boolean;
   reason: 'ready' | 'disabled' | 'no-model' | 'catalog-disabled';

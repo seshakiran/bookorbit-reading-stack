@@ -15,6 +15,36 @@ SOURCE = None
 
 
 class LibraryMapIntegrationTests(unittest.TestCase):
+    def test_ai_payload_upgrade_preserves_unrelated_source(self):
+        import subprocess
+        ai_spec = importlib.util.spec_from_file_location('ai_payload_apply', MODULE_PATH.with_name('apply_library_map_ai.py'))
+        ai = importlib.util.module_from_spec(ai_spec)
+        ai_spec.loader.exec_module(ai)
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            source = base / 'source'
+            source.mkdir()
+            for name, original in ai.DEPLOYED_AI_PAYLOAD.items():
+                if original is None:
+                    continue
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                data = subprocess.check_output(['git', 'show', '9c728f7:' + ai.PAYLOAD_SOURCES[name]], cwd=ai.ROOT)
+                self.assertEqual(ai.digest(data), original)
+                path.write_bytes(data)
+            unrelated = source / 'server/src/app.module.ts'
+            unrelated.write_text('preserve native customizations')
+            outputs = ai.payload_plan(source)
+            ai.apply(source, outputs, base / 'backup')
+            self.assertEqual(ai.payload_plan(source), outputs)
+            self.assertEqual(unrelated.read_text(), 'preserve native customizations')
+            self.assertIn('library-map-history.ts', (base / 'backup/created-files.txt').read_text())
+            changed = source / 'client/src/features/library-map/widget.mjs'
+            changed.write_text(changed.read_text() + '\n// private local edit\n')
+            with self.assertRaises(SystemExit):
+                ai.payload_plan(source)
+            self.assertIn('private local edit', changed.read_text())
+
     def test_anchor_changes_are_unambiguous(self):
         route = "      {\n        path: '/book/:bookId',"
         result = integration.transform('client/src/router/index.ts', route)
